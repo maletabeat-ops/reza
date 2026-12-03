@@ -180,6 +180,38 @@ test("without an AI key the client still gets prices, free times and the booking
   c = await last(); assert.equal(c.msgs.at(-1).from, "client", "no repeated acknowledgements");
 });
 
+test("chat on the master's page: AI answers, books, and the owner's reply reaches the visitor", async () => {
+  const chat = (body) => call(`/api/public/masters/${slug}/chat`, { method: "POST", body });
+  const r1 = await chat({ text: "hello" });
+  assert.equal(r1.status, 200, JSON.stringify(r1.json));
+  const sid = r1.json.sid;
+  assert.match(sid, /^[A-Za-z0-9_-]{20,40}$/);
+  assert.deepEqual(r1.json.replies, ["Hello from test AI"]);
+  assert.equal((await call(`/api/public/masters/${slug}/chat?sid=short`)).status, 400, "chat ids must be long and random");
+
+  const m = (await call("/api/public/masters")).json.masters.find((x) => x.slug === slug);
+  const s = m.free[m.free.length - 1];
+  const r2 = await chat({ sid, text: `BOOK ${s.date} ${s.time} Marie` });
+  assert.deepEqual(r2.json.replies, ["Booked"]);
+  const st = await call("/api/state");
+  const it = st.json.doc.items.find((x) => x.client === "Marie" && x.source === "WEB");
+  assert.ok(it, "booking from the page chat");
+  assert.equal(st.json.doc.convos.find((c) => c.id === "web" + sid).ch, "WEB");
+
+  // the owner answers from the dashboard; the visitor sees it on the page
+  assert.equal((await call(`/api/convos/web${sid}/reply`, { method: "POST", body: { text: "Merci, à bientôt !" } })).status, 200);
+  const view = await call(`/api/public/masters/${slug}/chat?sid=${sid}`);
+  assert.equal(view.json.msgs.at(-1).from, "owner");
+  assert.equal(view.json.msgs.at(-1).text, "Merci, à bientôt !");
+  assert.ok(!view.json.msgs.some((x) => x.text === "note_takeover"), "internal notes stay hidden");
+
+  // another visitor cannot read this chat without its id
+  const other = await chat({ text: "NOAI salut" });
+  assert.notEqual(other.json.sid, sid);
+  assert.match(other.json.replies[0], /Manicure/, "basic mode without AI: prices");
+  assert.doesNotMatch(other.json.replies[0], /\/m\//, "no link to the page the visitor is already on");
+});
+
 test("Instagram: one-button login, webhook checks, AI answers in Direct, owner takeover", async () => {
   // webhook verification by Meta
   assert.equal(await (await fetch(BASE + "/api/instagram/webhook?hub.mode=subscribe&hub.verify_token=vt&hub.challenge=123")).text(), "123");

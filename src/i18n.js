@@ -21,6 +21,7 @@ export const TX = {
     biz_no_reply: "Reza подключена, но без права отвечать. В настройках Telegram → Telegram для бизнеса → Чат-боты включите «Отвечать на сообщения».",
     basic: (biz, prices, slots, link) => `Здравствуйте! 👋 Вы написали в «${biz}». Мастер ответит вам лично в ближайшее время.${prices ? `\n\nУслуги и цены:\n${prices}` : ""}${slots ? `\n\nБлижайшее свободное время: ${slots}` : ""}${link ? `\n\nЗаписаться онлайн сразу: ${link}` : ""}`,
     basic_more: "Спасибо, передала мастеру 🙏",
+    web_guest: "Гость",
     biz_off: "Reza отключена от вашего Telegram. Подключить снова можно в любой момент.",
   },
   fr: {
@@ -44,6 +45,7 @@ export const TX = {
     biz_no_reply: "Reza est connectée mais sans droit de réponse. Dans Telegram → Telegram Business → Chatbots, activez « Répondre aux messages ».",
     basic: (biz, prices, slots, link) => `Bonjour ! 👋 Vous avez écrit à « ${biz} ». Le pro vous répond personnellement très vite.${prices ? `\n\nPrestations et prix :\n${prices}` : ""}${slots ? `\n\nProchains créneaux libres : ${slots}` : ""}${link ? `\n\nRéserver en ligne tout de suite : ${link}` : ""}`,
     basic_more: "Merci, c'est transmis au pro 🙏",
+    web_guest: "Visiteur",
     biz_off: "Reza est déconnectée de votre Telegram. Vous pouvez la reconnecter à tout moment.",
   },
   de: {
@@ -67,6 +69,7 @@ export const TX = {
     biz_no_reply: "Reza ist verbunden, darf aber nicht antworten. Aktivieren Sie in Telegram → Telegram Business → Chatbots „Auf Nachrichten antworten“.",
     basic: (biz, prices, slots, link) => `Hallo! 👋 Sie haben „${biz}“ geschrieben. Der Profi antwortet Ihnen in Kürze persönlich.${prices ? `\n\nLeistungen und Preise:\n${prices}` : ""}${slots ? `\n\nNächste freie Termine: ${slots}` : ""}${link ? `\n\nDirekt online buchen: ${link}` : ""}`,
     basic_more: "Danke, ich habe es an den Profi weitergegeben 🙏",
+    web_guest: "Gast",
     biz_off: "Reza ist von Ihrem Telegram getrennt. Sie können sie jederzeit wieder verbinden.",
   },
 };

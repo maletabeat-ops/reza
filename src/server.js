@@ -10,7 +10,7 @@ import { hashPassword, checkPassword, makeSession, readSession, newId } from "./
 import { mergeDoc, cleanTeam } from "./merge.js";
 import { buildSystem, applyDecision, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, PLANS, TRIAL_DAYS } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
-import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET } from "./telegram.js";
+import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
 import { legalPage, pickLang } from "./legal.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram } from "./instagram.js";
@@ -155,7 +155,7 @@ app.post("/api/convos/:id/reply", auth, async (c) => {
     const fromDraft = !!b.fromDraft && conv.draft;
     if (fromDraft) {
       const decision = { ...conv.draft, reply: text };
-      const out = applyDecision(d, conv, decision, { locale: row.locale, source: "TG", chatId, bizConn });
+      const out = applyDecision(d, conv, decision, { locale: row.locale, source: conv.ch || "TG", chatId, bizConn });
       conv.msgs.push({ from: "bot", text: out.reply || text, ts: Date.now(), src: conv.draft.sources || [] });
       delete conv.draft;
       conv.status = "ai";
@@ -273,6 +273,48 @@ app.post("/api/telegram", async (c) => {
     next.finally(() => { if (chatQueues.get(key) === next) chatQueues.delete(key); });
   }
   return c.json({ ok: true });
+});
+
+// ---------- chat with the AI on the master's public page (no messenger needed) ----------
+// The visitor gets a random chat id on the first message and keeps it in the browser; only that id reads the chat.
+const webLimits = new Map(); // key -> recent timestamps
+const tooMany = (key, max, ms) => {
+  const now = Date.now(), list = (webLimits.get(key) || []).filter((t) => now - t < ms);
+  list.push(now); webLimits.set(key, list);
+  if (webLimits.size > 5000) webLimits.delete(webLimits.keys().next().value);
+  return list.length > max;
+};
+const webQueues = new Map();
+const WEB_SID = /^[A-Za-z0-9_-]{20,40}$/;
+const webView = (conv) => (conv ? conv.msgs.filter((m) => m.from !== "sys" && String(m.text || "").trim()).slice(-60).map((m) => ({ from: m.from === "client" ? "client" : m.from === "owner" ? "owner" : "bot", text: m.text, ts: m.ts })) : []);
+app.get("/api/public/masters/:slug/chat", async (c) => {
+  const sid = c.req.query("sid") || "";
+  if (!WEB_SID.test(sid)) return bad(c, "invalid");
+  const row = await getBusiness("slug", c.req.param("slug"));
+  if (!row || !row.published) return bad(c, "not_found", 404);
+  return c.json({ msgs: webView(row.doc.convos.find((x) => x.id === "web" + sid)) });
+});
+app.post("/api/public/masters/:slug/chat", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const text = String(b.text || "").trim().slice(0, 1000);
+  if (!text) return bad(c, "empty");
+  const row = await getBusiness("slug", c.req.param("slug"));
+  if (!row || !row.published) return bad(c, "not_found", 404);
+  const ip = (c.req.header("x-forwarded-for") || "").split(",")[0].trim() || "local";
+  let sid = String(b.sid || "");
+  if (!WEB_SID.test(sid)) sid = crypto.randomBytes(18).toString("base64url");
+  if (tooMany("ip:" + ip, 60, 3600e3) || tooMany("sid:" + sid, 15, 600e3)) return bad(c, "rate_limited", 429);
+  const name = String(b.name || "").trim().slice(0, 40) || `${tx(row.locale).web_guest} ·${sid.slice(-4)}`;
+  const replies = [], key = row.id + ":" + sid;
+  // one message at a time per chat, so a quick second message waits for the first answer
+  const job = (webQueues.get(key) || Promise.resolve()).then(() => handleClientMessage(row.id, null, name, text, {
+    ch: "WEB", convoId: "web" + sid, send: (t) => { replies.push(t); },
+  }));
+  const tail = job.catch(() => {}); webQueues.set(key, tail);
+  try { await job; } catch (err) { console.error("[web chat]", err); return bad(c, "server_error", 500); }
+  finally { if (webQueues.get(key) === tail) webQueues.delete(key); }
+  const fresh = await getBusiness("id", row.id);
+  return c.json({ sid, replies, msgs: webView(fresh.doc.convos.find((x) => x.id === "web" + sid)) });
 });
 
 // ---------- Instagram ----------

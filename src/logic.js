@@ -101,7 +101,7 @@ const LANG = { ru: "Russian", fr: "French", de: "German" };
 const WD = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 // System prompt describing the business. The same rules as the in-browser demo.
-export function buildSystem(doc, { locale, channel = "Telegram", existing = null }) {
+export function buildSystem(doc, { locale, channel = "Telegram", existing = null, needPhone = false }) {
   const b = doc.biz, isBooking = b.mode === "booking", now = localNow(b.tz || "Europe/Moscow");
   const tone = { warm: "warm and friendly", pro: "polite and businesslike", short: "very short and to the point" }[doc.tone || "warm"];
   const hours = [1, 2, 3, 4, 5, 6, 0].map((d) => `${WD[d]}: ${b.hours[d] ? b.hours[d].join("–") : "closed"}`).join("; ");
@@ -141,7 +141,7 @@ FREE SLOTS (only these can be booked)
 ${slots}
 
 BOOKING
-- To book you need a service from the list, a free slot from the list and the client's first name. Ask for what is missing, one question at a time. Propose at most 3 slots at once.
+- To book you need a service from the list, a free slot from the list and the client's first name.${needPhone ? " This chat is the only contact with the client, so also ask for a phone number and write it after the name in booking.name, e.g. \"Anna (+33 6 12 34 56 78)\"." : ""} Ask for what is missing, one question at a time. Propose at most 3 slots at once.
 ${team.length ? `- Each free slot lists in [brackets] the masters free then. Check that the master does the service. Put the chosen master's name in booking.staff and name the master in your confirmation. If the client wants a specific master, offer only that master's slots.\n` : `- Leave booking.staff empty.\n`}- Set action "book" (with "booking") only when service + slot + name are known and the client agreed. Confirm in the reply and say a reminder will come the day before.${doc.guard?.deposit ? "\n- After confirming a booking, say that a link to pay a 20% deposit will follow." : ""}
 - To move a booking, set "book" with the new slot (the old one is released). To cancel, action "cancel".
 ${existing ? `THIS CLIENT ALREADY HAS: ${existing.service}, ${existing.date} ${existing.time}, name ${existing.client}.` : "This client has no booking yet."}

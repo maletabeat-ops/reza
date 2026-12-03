@@ -9,11 +9,11 @@ import { decide, aiConfigured } from "./ai.js";
 const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
 
 // Without an AI key Reza still answers: services, prices, the next free times and the online booking link.
-export function basicReply(doc, row, locale) {
+export function basicReply(doc, row, locale, { noLink = false } = {}) {
   const cur = doc.biz.cur || "";
   const prices = (doc.biz.services || []).slice(0, 12).map((s) => `• ${s.name} — ${s.price} ${cur}`.trim()).join("\n");
   const free = freeSlots(doc, 7).slice(0, 3).map((x) => `${fmtDay(x.date, locale)} ${x.time}`).join(", ");
-  const link = PUBLIC_URL && row.published !== false ? `${PUBLIC_URL}/m/${row.slug}` : "";
+  const link = !noLink && PUBLIC_URL && row.published !== false ? `${PUBLIC_URL}/m/${row.slug}` : "";
   return tx(locale).basic(doc.biz.name, prices, free, link);
 }
 
@@ -162,7 +162,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
 
   // 3) ask the AI
   const existing = doc.items.find((i) => i.convo === convoId && i.status !== "cancelled") || null;
-  const system = buildSystem(doc, { locale, channel: ch === "IG" ? "Instagram Direct" : "Telegram", existing });
+  const system = buildSystem(doc, { locale, channel: { IG: "Instagram Direct", WEB: "the chat on the business's Reza booking page", TG: "Telegram" }[ch] || "Telegram", existing, needPhone: ch === "WEB" });
   const decision = await decide(system, toMessages(convo.msgs));
 
   if (doc.mode === "suggest" && !decision.failed && decision.action !== "ignore") {
@@ -184,7 +184,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
       if (!aiConfigured()) { // basic mode: full info once a day per chat, then a short acknowledgement
         const fresh = !c.basicTs || Date.now() - c.basicTs > 20 * 3600e3;
         const ack = !fresh && (!c.ackTs || Date.now() - c.ackTs > 20 * 3600e3);
-        reply = fresh ? basicReply(d, row, locale) : ack ? T.basic_more : "";
+        reply = fresh ? basicReply(d, row, locale, { noLink: ch === "WEB" }) : ack ? T.basic_more : "";
         if (fresh) { c.basicTs = Date.now(); c.ackTs = 0; } else if (ack) c.ackTs = Date.now();
       }
       out = { reply, notify: [T.n_wait(c.name, text.slice(0, 120))] };
