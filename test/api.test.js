@@ -26,6 +26,32 @@ const igMock = http.createServer((req, res) => {
     res.statusCode = 404; out({});
   });
 });
+// A stand-in for the Stripe API
+const ST_PORT = 3996, ST_HOOK = "whsec_test", stCalls = [];
+const stSub = (lookup) => ({ id: "sub_1", object: "subscription", customer: "cus_1", status: "trialing", cancel_at_period_end: false,
+  items: { data: [{ id: "si_1", price: { id: "price_" + lookup, lookup_key: lookup }, current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400 }] } });
+let stLookup = "reza_solo_eur_v1";
+const stMock = http.createServer((req, res) => {
+  let body = ""; req.on("data", (c) => (body += c));
+  req.on("end", () => {
+    const u = new URL(req.url, "http://x"), f = Object.fromEntries(new URLSearchParams(body)), out = (j, code = 200) => { res.statusCode = code; res.setHeader("content-type", "application/json"); res.end(JSON.stringify(j)); };
+    stCalls.push({ method: req.method, path: u.pathname, form: f, auth: req.headers.authorization });
+    if (u.pathname === "/v1/prices" && req.method === "GET") return out({ data: [] });
+    if (u.pathname === "/v1/prices") return out({ id: "price_" + f.lookup_key, lookup_key: f.lookup_key });
+    if (u.pathname === "/v1/customers") return out({ id: "cus_1" });
+    if (u.pathname === "/v1/checkout/sessions") return out({ id: "cs_1", url: "https://checkout.stripe.test/cs_1" });
+    if (u.pathname === "/v1/billing_portal/sessions") return out({ url: "https://billing.stripe.test/p_1" });
+    if (u.pathname === "/v1/subscriptions/sub_1" && req.method === "GET") return out(stSub(stLookup));
+    if (u.pathname === "/v1/subscriptions/sub_1" && req.method === "POST") { stLookup = f["items[0][price]"].replace("price_", ""); return out(stSub(stLookup)); }
+    if (u.pathname === "/v1/subscriptions/sub_1" && req.method === "DELETE") return out({ ...stSub(stLookup), status: "canceled" });
+    out({ error: { message: "not mocked" } }, 404);
+  });
+});
+const stHook = (event, secret = ST_HOOK) => {
+  const raw = JSON.stringify(event), ts = Math.floor(Date.now() / 1000);
+  const sig = crypto.createHmac("sha256", secret).update(`${ts}.${raw}`).digest("hex");
+  return fetch(BASE + "/api/stripe/webhook", { method: "POST", headers: { "content-type": "application/json", "stripe-signature": `t=${ts},v1=${sig}` }, body: raw });
+};
 const igHook = (messaging) => {
   const raw = JSON.stringify({ object: "instagram", entry: [{ id: "1784", time: Date.now(), messaging }] });
   const sig = "sha256=" + crypto.createHmac("sha256", IG_SECRET).update(raw).digest("hex");
@@ -59,12 +85,14 @@ before(async () => {
     await sql.unsafe("drop table if exists ig_accounts, tg_business, tg_chats, businesses, users cascade"); await sql.end();
   }
   await new Promise((r) => igMock.listen(IG_PORT, r));
+  await new Promise((r) => stMock.listen(ST_PORT, r));
   proc = spawn("node", ["src/server.js"], { env: { ...process.env, PORT: String(PORT), PGLITE_DIR: DB, REZA_FAKE_AI: "1", CRON_SECRET: "k", DATABASE_URL: process.env.TEST_DATABASE_URL || "", PGSSL: "disable", TELEGRAM_BOT_TOKEN: "", PUBLIC_URL: BASE,
-    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", IG_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}` }, stdio: "inherit" });
+    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", IG_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
+    STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: ST_HOOK, STRIPE_API_BASE: `http://localhost:${ST_PORT}` }, stdio: "inherit" });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + "/api/health")).ok) return; } catch {} await wait(250); }
   throw new Error("server did not start");
 });
-after(() => { proc?.kill(); igMock.close(); });
+after(() => { proc?.kill(); igMock.close(); stMock.close(); });
 
 test("health", async () => {
   const r = await call("/api/health");
@@ -338,9 +366,43 @@ test("reminders endpoint is protected", async () => {
   assert.equal(ok.status, 200); assert.equal(ok.json.ok, true);
 });
 
+test("subscription: pay after the free month, webhook activates it, plan follows the team", async () => {
+  let me = await call("/api/me");
+  assert.equal(me.json.business.stripeReady, true);
+  const go = await call("/api/billing/checkout", { method: "POST", body: {} });
+  assert.equal(go.status, 200, JSON.stringify(go.json));
+  assert.equal(go.json.url, "https://checkout.stripe.test/cs_1");
+  const price = stCalls.find((c) => c.path === "/v1/prices" && c.method === "POST");
+  assert.equal(price.form.lookup_key, "reza_solo_eur_v1"); assert.equal(price.form.unit_amount, "1900"); assert.equal(price.form["recurring[interval]"], "month");
+  const session = stCalls.find((c) => c.path === "/v1/checkout/sessions");
+  assert.equal(session.form.mode, "subscription"); assert.equal(session.auth, "Bearer sk_test_x");
+  assert.ok(Number(session.form["subscription_data[trial_end]"]) > Date.now() / 1000 + 20 * 86400, "first charge after the free month");
+
+  assert.equal((await stHook({ type: "customer.subscription.created", data: { object: stSub("reza_solo_eur_v1") } }, "whsec_wrong")).status, 400, "forged webhook rejected");
+  assert.equal((await stHook({ type: "customer.subscription.created", data: { object: stSub("reza_solo_eur_v1") } })).status, 200);
+  me = await call("/api/me");
+  assert.equal(me.json.business.plan.billing.status, "trialing");
+  assert.equal(me.json.business.plan.paid, true);
+  assert.equal((await call("/api/billing/checkout", { method: "POST", body: {} })).status, 409, "no second subscription");
+  assert.equal((await call("/api/billing/portal", { method: "POST", body: {} })).json.url, "https://billing.stripe.test/p_1");
+
+  // the team grows to 2 masters → plan "team"
+  const d = (await call("/api/state")).json.doc;
+  d.team = { kind: "salon", staff: [{ id: "a", name: "A", services: [], off: [] }, { id: "b", name: "B", services: [], off: [] }] };
+  await call("/api/state", { method: "PUT", body: { doc: d, deleted: [] } });
+  assert.equal((await call("/api/billing/sync", { method: "POST", body: {} })).json.changed, true);
+  me = await call("/api/me");
+  assert.equal(me.json.business.plan.billing.plan, "team");
+  // a customer edit in the dashboard cannot fake a payment
+  const d2 = (await call("/api/state")).json.doc; d2.billing = { status: "active" }; d2.paidUntil = Date.now() + 1e12;
+  const put = await call("/api/state", { method: "PUT", body: { doc: d2, deleted: [] } });
+  assert.equal(put.json.doc.billing.plan, "team");
+});
+
 test("account deletion needs the password and removes the business", async () => {
   assert.equal((await call("/api/account", { method: "DELETE", body: { password: "wrong" } })).status, 401);
   assert.equal((await call("/api/account", { method: "DELETE", body: { password: "secret1" } })).status, 200);
+  assert.ok(stCalls.some((c) => c.method === "DELETE" && c.path === "/v1/subscriptions/sub_1"), "card payments stop with the account");
   const list = await call("/api/public/masters");
   assert.ok(!list.json.masters.some((m) => m.slug === slug));
 });

@@ -1,0 +1,135 @@
+// Subscriptions with Stripe: Checkout for paying, the Customer Portal for managing, webhooks for the state.
+// No manual setup in Stripe: the monthly prices are created on first use (looked up by their lookup_key).
+import crypto from "node:crypto";
+import { q, updateDoc } from "./db.js";
+import { PLANS, planFor, TRIAL_DAYS } from "./logic.js";
+
+const KEY = process.env.STRIPE_SECRET_KEY || "";
+const HOOK = process.env.STRIPE_WEBHOOK_SECRET || "";
+const API = (process.env.STRIPE_API_BASE || "https://api.stripe.com") + "/v1";
+export const stripeConfigured = () => !!KEY;
+const LOOKUP = (plan) => `reza_${plan.id}_eur_v1`;
+const NAMES = { solo: "Reza Solo", team: "Reza Team", salon: "Reza Salon" };
+
+// Stripe takes form-encoded bodies with bracket notation: a[b][0]=c
+function form(obj, prefix = "", out = new URLSearchParams()) {
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined || v === null) continue;
+    const key = prefix ? `${prefix}[${k}]` : k;
+    if (typeof v === "object") form(v, key, out); else out.append(key, String(v));
+  }
+  return out;
+}
+async function stripe(method, path, params) {
+  const url = API + path + (method === "GET" && params ? `?${form(params)}` : "");
+  const r = await fetch(url, {
+    method, headers: { authorization: `Bearer ${KEY}`, "content-type": "application/x-www-form-urlencoded" },
+    body: method === "GET" ? undefined : form(params || {}),
+  });
+  const j = await r.json();
+  if (!r.ok) throw Object.assign(new Error(j.error?.message || `stripe ${r.status}`), { stripe: j.error });
+  return j;
+}
+
+const priceCache = new Map();
+async function priceFor(plan) {
+  const lk = LOOKUP(plan);
+  if (priceCache.has(lk)) return priceCache.get(lk);
+  const found = await stripe("GET", "/prices", { lookup_keys: [lk], active: "true", limit: 1 });
+  let id = found.data?.[0]?.id;
+  if (!id) {
+    const p = await stripe("POST", "/prices", {
+      currency: "eur", unit_amount: plan.eur * 100, recurring: { interval: "month" }, lookup_key: lk,
+      product_data: { name: NAMES[plan.id] || `Reza ${plan.id}` }, metadata: { plan: plan.id },
+    });
+    id = p.id;
+  }
+  priceCache.set(lk, id);
+  return id;
+}
+const planOfPrice = (price) => PLANS.find((p) => price?.lookup_key === LOOKUP(p))?.id || price?.metadata?.plan || null;
+
+async function customerFor(row, user) {
+  if (row.doc.billing?.customer) return row.doc.billing.customer;
+  const cu = await stripe("POST", "/customers", { email: user.email, name: row.doc.biz.name, metadata: { biz: row.id }, preferred_locales: [row.locale] });
+  await updateDoc(row.id, (d) => { d.billing = { ...(d.billing || {}), customer: cu.id }; });
+  return cu.id;
+}
+
+// Pay for the plan that fits the team. The first charge waits until the free month is over.
+export async function checkoutUrl(row, user, publicUrl) {
+  const plan = planFor(row.doc), price = await priceFor(plan), customer = await customerFor(row, user);
+  const trialEnd = Math.floor(((row.doc.trialStart || Date.now()) + TRIAL_DAYS * 864e5) / 1000);
+  const s = await stripe("POST", "/checkout/sessions", {
+    mode: "subscription", customer, client_reference_id: row.id,
+    line_items: [{ price, quantity: 1 }],
+    success_url: `${publicUrl}/?billing=ok#profile`, cancel_url: `${publicUrl}/?billing=cancel#profile`,
+    allow_promotion_codes: "true", locale: ["fr", "de", "ru"].includes(row.locale) ? row.locale : "auto",
+    subscription_data: { metadata: { biz: row.id }, ...(trialEnd - Date.now() / 1000 > 2 * 86400 ? { trial_end: trialEnd } : {}) },
+  });
+  return s.url;
+}
+
+export async function portalUrl(row, publicUrl) {
+  const customer = row.doc.billing?.customer;
+  if (!customer) return null;
+  const s = await stripe("POST", "/billing_portal/sessions", { customer, return_url: `${publicUrl}/#profile` });
+  return s.url;
+}
+
+// After the team grows or shrinks: move the subscription to the matching plan (prorated).
+export async function syncPlan(row) {
+  const b = row.doc.billing || {}, plan = planFor(row.doc);
+  if (!b.subscription || b.plan === plan.id || !["active", "trialing", "past_due"].includes(b.status)) return false;
+  const sub = await stripe("GET", `/subscriptions/${b.subscription}`);
+  const item = sub.items?.data?.[0];
+  if (!item) return false;
+  const updated = await stripe("POST", `/subscriptions/${b.subscription}`, { items: [{ id: item.id, price: await priceFor(plan) }], proration_behavior: "create_prorations" });
+  await saveSubscription(row.id, updated);
+  return true;
+}
+
+export async function cancelForBusiness(doc) {
+  const id = doc?.billing?.subscription;
+  if (!KEY || !id) return;
+  try { await stripe("DELETE", `/subscriptions/${id}`); } catch (err) { console.error("[stripe] cancel", err.message); }
+}
+
+// ---------- webhooks ----------
+export function validWebhook(raw, header, now = Date.now()) {
+  if (!HOOK || !header) return false;
+  const parts = Object.fromEntries(header.split(",").map((x) => x.split("=")).filter((x) => x.length === 2).map(([k, v]) => [k.trim(), v.trim()]));
+  const sigs = header.split(",").filter((x) => x.trim().startsWith("v1=")).map((x) => x.trim().slice(3));
+  const t = Number(parts.t);
+  if (!t || Math.abs(now / 1000 - t) > 300 || !sigs.length) return false;
+  const want = crypto.createHmac("sha256", HOOK).update(`${t}.${raw}`).digest("hex");
+  return sigs.some((s) => s.length === want.length && crypto.timingSafeEqual(Buffer.from(s), Buffer.from(want)));
+}
+
+async function businessFor(obj) {
+  const id = obj.metadata?.biz || obj.client_reference_id;
+  if (id) return id;
+  const rows = await q(`select id from businesses where doc->'billing'->>'customer' = $1 limit 1`, [String(obj.customer || "")]);
+  return rows[0]?.id || null;
+}
+async function saveSubscription(bizId, sub) {
+  const item = sub.items?.data?.[0] || {};
+  const periodEnd = sub.current_period_end || item.current_period_end || null; // newer API versions keep it on the item
+  const paid = ["active", "trialing"].includes(sub.status);
+  await updateDoc(bizId, (d) => {
+    d.billing = { ...(d.billing || {}), customer: sub.customer, subscription: sub.id, status: sub.status, plan: planOfPrice(item.price),
+      periodEnd: periodEnd ? periodEnd * 1000 : null, cancelAtEnd: !!sub.cancel_at_period_end };
+    d.paidUntil = paid && periodEnd ? periodEnd * 1000 + 3 * 864e5 : null; // three days of grace for card retries
+  });
+}
+
+export async function handleWebhook(event) {
+  const obj = event.data?.object || {};
+  if (event.type === "checkout.session.completed" && obj.mode === "subscription") {
+    const biz = await businessFor(obj);
+    if (biz && obj.subscription) await saveSubscription(biz, await stripe("GET", `/subscriptions/${obj.subscription}`));
+  } else if (/^customer\.subscription\.(created|updated|deleted|paused|resumed)$/.test(event.type)) {
+    const biz = await businessFor(obj);
+    if (biz) await saveSubscription(biz, obj);
+  }
+}

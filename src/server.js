@@ -13,6 +13,7 @@ import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
 import { legalPage, pickLang } from "./legal.js";
+import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, validWebhook, handleWebhook as handleStripeWebhook } from "./billing.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram } from "./instagram.js";
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
@@ -45,7 +46,9 @@ function meJson(user, row) {
       slug: row.slug, sphere: row.sphere, locale: row.locale, published: row.published,
       tgLinked: !!row.tg_owner_chat, tgCode: row.tg_code, botUsername: getBotUsername(),
       aiReady: aiConfigured(), telegramReady: tgConfigured(), igReady: igConfigured(), publicUrl: PUBLIC_URL,
-      plan: { ...planFor(row.doc), staff: activeStaff(row.doc).length, trialEnds: (row.doc.trialStart || Date.now()) + TRIAL_DAYS * 864e5, paid: !!row.doc.paidUntil && row.doc.paidUntil > Date.now() },
+      plan: { ...planFor(row.doc), staff: activeStaff(row.doc).length, trialEnds: (row.doc.trialStart || Date.now()) + TRIAL_DAYS * 864e5, paid: !!row.doc.paidUntil && row.doc.paidUntil > Date.now(),
+        billing: row.doc.billing ? { status: row.doc.billing.status || null, plan: row.doc.billing.plan || null, periodEnd: row.doc.billing.periodEnd || null, cancelAtEnd: !!row.doc.billing.cancelAtEnd, customer: !!row.doc.billing.customer } : null },
+      stripeReady: stripeConfigured(),
       plans: PLANS,
     },
     doc: row.doc,
@@ -136,6 +139,7 @@ app.delete("/api/account", auth, async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const u = (await q(`select * from users where id = $1`, [c.get("user").id]))[0];
   if (!u || !checkPassword(String(b.password || ""), u.pass)) return bad(c, "wrong_credentials", 401);
+  await cancelForBusiness(c.get("biz").doc); // stop the card payments first
   await q(`delete from users where id = $1`, [u.id]); // businesses and Telegram links go with it (on delete cascade)
   deleteCookie(c, COOKIE, { path: "/" });
   return c.json({ ok: true });
@@ -315,6 +319,32 @@ app.post("/api/public/masters/:slug/chat", async (c) => {
   finally { if (webQueues.get(key) === tail) webQueues.delete(key); }
   const fresh = await getBusiness("id", row.id);
   return c.json({ sid, replies, msgs: webView(fresh.doc.convos.find((x) => x.id === "web" + sid)) });
+});
+
+// ---------- subscription (Stripe) ----------
+const billingErr = (c, err) => { console.error("[stripe]", err.message); return bad(c, "billing_failed", 502); };
+app.post("/api/billing/checkout", auth, async (c) => {
+  if (!stripeConfigured() || !PUBLIC_URL) return bad(c, "billing_unavailable", 503);
+  const row = await getBusiness("id", c.get("biz").id);
+  if (["active", "trialing", "past_due"].includes(row.doc.billing?.status)) return bad(c, "already_subscribed", 409);
+  try { return c.json({ url: await checkoutUrl(row, c.get("user"), PUBLIC_URL) }); } catch (err) { return billingErr(c, err); }
+});
+app.post("/api/billing/portal", auth, async (c) => {
+  if (!stripeConfigured() || !PUBLIC_URL) return bad(c, "billing_unavailable", 503);
+  try { const url = await portalUrl(await getBusiness("id", c.get("biz").id), PUBLIC_URL); return url ? c.json({ url }) : bad(c, "no_customer", 404); }
+  catch (err) { return billingErr(c, err); }
+});
+app.post("/api/billing/sync", auth, async (c) => {
+  if (!stripeConfigured()) return bad(c, "billing_unavailable", 503);
+  try { return c.json({ changed: await syncPlan(await getBusiness("id", c.get("biz").id)) }); } catch (err) { return billingErr(c, err); }
+});
+app.post("/api/stripe/webhook", async (c) => {
+  const raw = await c.req.text();
+  if (!validWebhook(raw, c.req.header("stripe-signature"))) return c.text("bad signature", 400);
+  let event = null; try { event = JSON.parse(raw); } catch {}
+  if (!event) return c.text("bad payload", 400);
+  try { await handleStripeWebhook(event); } catch (err) { console.error("[stripe] webhook", err.message); return c.text("retry", 500); }
+  return c.json({ received: true });
 });
 
 // ---------- Instagram ----------
