@@ -1,0 +1,32 @@
+// Is the business allowed to use the AI right now? Free trial (3 weeks), then a paid subscription.
+// Never paused: the owner of Réza (ADMIN_EMAILS) and regions where payments are off (free pilot).
+import { q, updateDoc } from "./db.js";
+import { pricingFor, trialEnds } from "./logic.js";
+import { isAdmin } from "./admin.js";
+
+export const GRACE_DAYS = 3;
+export function lockedDoc(doc, ownerEmail) {
+  if (isAdmin(ownerEmail) || !pricingFor(doc).payable) return false;
+  if (doc.paidUntil && doc.paidUntil > Date.now()) return false;
+  return Date.now() > trialEnds(doc) + GRACE_DAYS * 864e5;
+}
+export async function isLocked(row) {
+  const u = (await q(`select email from users where id = $1`, [row.user_id]))[0];
+  return lockedDoc(row.doc, u?.email);
+}
+
+// An invited master got her first real client answer: the master who invited her gets +3 weeks (once).
+export async function rewardActivation(businessId) {
+  let inviter = null;
+  await updateDoc(businessId, (d) => { if (d.referredBy && !d.refActive) { d.refActive = true; inviter = d.referredBy; } });
+  if (!inviter) return;
+  await updateDoc(inviter, (d) => {
+    d.refBonus = (d.refBonus || 0) + 1;
+    const paying = d.paidUntil && d.paidUntil > Date.now();
+    if (!paying) {
+      // if the trial is already over, the three weeks start again from today
+      const end = trialEnds(d), base = Math.max(end, Date.now());
+      d.trialDays = Math.round((base + 21 * 864e5 - (d.trialStart || Date.now())) / 864e5);
+    }
+  });
+}

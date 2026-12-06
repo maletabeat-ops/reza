@@ -63,8 +63,8 @@ export const PLANS = [
   { id: "team", max: 5, eur: 49, rub: 3900 },
   { id: "salon", max: 15, eur: 99, rub: 7900 },
 ];
-export const TRIAL_DAYS = 30;
-// end of the free period: 30 days, +30 for an invited master, +30 per free month earned by inviting
+export const TRIAL_DAYS = 21;
+// end of the free period: 3 weeks, 4 for an invited master, +3 weeks when a friend starts using Réza
 export const trialEnds = (doc) => (doc.trialStart || Date.now()) + (doc.trialDays || TRIAL_DAYS) * 864e5;
 const planBySize = (doc) => { const n = Math.max(1, activeStaff(doc).length); return PLANS.find((p) => n <= p.max) || PLANS[PLANS.length - 1]; };
 // Prices depend on the country of the business (price zones in geo.js)

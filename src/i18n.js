@@ -22,6 +22,7 @@ export const TX = {
     basic: (biz, prices, slots, link) => `Здравствуйте! 👋 Вы написали в «${biz}». Мастер ответит вам лично в ближайшее время.${prices ? `\n\nУслуги и цены:\n${prices}` : ""}${slots ? `\n\nБлижайшее свободное время: ${slots}` : ""}${link ? `\n\nЗаписаться онлайн сразу: ${link}` : ""}`,
     basic_more: "Спасибо, передала мастеру 🙏",
     web_guest: "Гость",
+    n_locked: "⏸ Пробный период Réza закончился, и ИИ пока не отвечает клиентам. Подключите оплату в профиле или пригласите коллегу — получите ещё 3 недели.",
     biz_off: "Reza отключена от вашего Telegram. Подключить снова можно в любой момент.",
   },
   fr: {
@@ -46,6 +47,7 @@ export const TX = {
     basic: (biz, prices, slots, link) => `Bonjour ! 👋 Vous avez écrit à « ${biz} ». Le pro vous répond personnellement très vite.${prices ? `\n\nPrestations et prix :\n${prices}` : ""}${slots ? `\n\nProchains créneaux libres : ${slots}` : ""}${link ? `\n\nRéserver en ligne tout de suite : ${link}` : ""}`,
     basic_more: "Merci, c'est transmis au pro 🙏",
     web_guest: "Visiteur",
+    n_locked: "⏸ La période d'essai de Réza est terminée : l'IA ne répond plus à vos clientes. Activez le paiement dans votre profil ou parrainez une collègue pour 3 semaines de plus.",
     biz_off: "Reza est déconnectée de votre Telegram. Vous pouvez la reconnecter à tout moment.",
   },
   de: {
@@ -70,6 +72,7 @@ export const TX = {
     basic: (biz, prices, slots, link) => `Hallo! 👋 Sie haben „${biz}“ geschrieben. Der Profi antwortet Ihnen in Kürze persönlich.${prices ? `\n\nLeistungen und Preise:\n${prices}` : ""}${slots ? `\n\nNächste freie Termine: ${slots}` : ""}${link ? `\n\nDirekt online buchen: ${link}` : ""}`,
     basic_more: "Danke, ich habe es an den Profi weitergegeben 🙏",
     web_guest: "Gast",
+    n_locked: "⏸ Die Testphase von Réza ist vorbei: Die KI antwortet Kundinnen nicht mehr. Aktivieren Sie die Zahlung im Profil oder laden Sie eine Kollegin ein — 3 Wochen mehr.",
     biz_off: "Reza ist von Ihrem Telegram getrennt. Sie können sie jederzeit wieder verbinden.",
   },
 };

@@ -414,16 +414,25 @@ test("subscription: pay after the free month, webhook activates it, plan follows
   assert.equal(put.json.doc.billing.plan, "team");
 });
 
-test("referral: the invited master gets 2 months, the inviter a free month after the first payment", async () => {
+test("referral: the invited master gets 4 weeks, the inviter +3 weeks when she starts and a month when she pays", async () => {
   const keep = cookie; cookie = "";
   await call("/api/auth/signup", { method: "POST", body: { name: "Lea", email: "inviter@test.fr", password: "secret1", sphere: "beauty", locale: "fr", doc: { ...doc, biz: { ...doc.biz, tz: "Europe/Paris" } } } });
   const r = (await call("/api/referral")).json;
   assert.match(r.code, /^[0-9a-f]{10}$/); assert.equal(r.invited, 0);
   const inviterTrial = (await call("/api/me")).json.business.plan.trialEnds;
   const inviterCookie = cookie; cookie = "";
-  await call("/api/auth/signup", { method: "POST", body: { name: "Zoe", email: "invited@test.fr", password: "secret1", sphere: "beauty", locale: "fr", ref: r.code, doc: { ...doc, biz: { ...doc.biz, tz: "Europe/Paris" } } } });
+  const zoe = (await call("/api/auth/signup", { method: "POST", body: { name: "Zoe", email: "invited@test.fr", password: "secret1", sphere: "beauty", locale: "fr", ref: r.code, doc: { ...doc, biz: { ...doc.biz, tz: "Europe/Paris" } } } })).json;
   const me = (await call("/api/me")).json;
-  assert.ok(me.business.plan.trialEnds - Date.now() > 55 * 864e5, "invited: two free months");
+  assert.ok(me.business.plan.trialEnds - Date.now() > 27 * 864e5 && me.business.plan.trialEnds - Date.now() < 29 * 864e5, "invited: four free weeks");
+  assert.equal(me.business.plan.locked, false);
+  // her first real client gets an answer → the inviter earns three weeks
+  await tgUpdate(7001, `/start ${zoe.business.slug}`); await tgUpdate(7001, "bonjour");
+  const invCookie = cookie; cookie = inviterCookie;
+  let act; for (let i = 0; i < 20; i++) { await wait(150); act = (await call("/api/referral")).json; if (act.active) break; }
+  assert.equal(act.active, 1); assert.equal(act.bonuses, 1);
+  const afterActive = (await call("/api/me")).json.business.plan.trialEnds;
+  assert.ok(afterActive - inviterTrial > 20 * 864e5, "+3 weeks for the inviter");
+  cookie = invCookie;
   // she subscribes, and her first real payment arrives
   assert.equal((await call("/api/billing/checkout", { method: "POST", body: {} })).status, 200);
   const cus = "cus_" + stCustomers;
@@ -432,15 +441,27 @@ test("referral: the invited master gets 2 months, the inviter a free month after
   cookie = inviterCookie;
   const after = (await call("/api/referral")).json;
   assert.equal(after.invited, 1); assert.equal(after.paying, 1); assert.equal(after.months, 1);
-  assert.ok((await call("/api/me")).json.business.plan.trialEnds - inviterTrial > 29 * 864e5, "inviter not paying yet: a month added to the free period");
+  assert.ok((await call("/api/me")).json.business.plan.trialEnds - afterActive > 29 * 864e5, "inviter not paying yet: a month added to the free period");
   // the reward is given once
   await stHook({ type: "customer.subscription.updated", data: { object: sub } });
   assert.equal((await call("/api/referral")).json.months, 1);
   // a forged code does nothing
   cookie = "";
   await call("/api/auth/signup", { method: "POST", body: { name: "X", email: "forged@test.fr", password: "secret1", sphere: "beauty", locale: "fr", ref: "nope", doc } });
-  assert.ok((await call("/api/me")).json.business.plan.trialEnds - Date.now() < 31 * 864e5);
+  assert.ok((await call("/api/me")).json.business.plan.trialEnds - Date.now() < 22 * 864e5);
   cookie = keep;
+});
+
+test("after the free period the AI pauses, except for the owner of Réza and free-pilot regions", async () => {
+  process.env.ADMIN_EMAILS = "boss@test.dev";
+  const { lockedDoc } = await import("../src/access.js");
+  const old = { biz: { tz: "Europe/Paris" }, trialStart: Date.now() - 30 * 864e5 };
+  assert.equal(lockedDoc(old, "someone@test.fr"), true, "3 weeks + 3 days of grace are over");
+  assert.equal(lockedDoc({ ...old, trialStart: Date.now() - 22 * 864e5 }, "someone@test.fr"), false, "still in the grace days");
+  assert.equal(lockedDoc({ ...old, paidUntil: Date.now() + 864e5 }, "someone@test.fr"), false, "paid");
+  assert.equal(lockedDoc(old, "boss@test.dev"), false, "admin");
+  assert.equal(lockedDoc({ ...old, biz: { tz: "Europe/Moscow" } }, "someone@test.fr"), false, "free pilot");
+  assert.equal(lockedDoc({ ...old, trialDays: 45 }, "someone@test.fr"), false, "earned weeks");
 });
 
 test("account deletion needs the password and removes the business", async () => {

@@ -15,6 +15,7 @@ import { tx, fmtDay } from "./i18n.js";
 import { legalPage, pickLang } from "./legal.js";
 import { isAdmin, migrateAdmin, trackView, adminStats } from "./admin.js";
 import { demoReply, demoSalon } from "./demo.js";
+import { lockedDoc } from "./access.js";
 import { CURRENCIES } from "./geo.js";
 import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, validWebhook, handleWebhook as handleStripeWebhook } from "./billing.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram } from "./instagram.js";
@@ -49,7 +50,7 @@ function meJson(user, row) {
       slug: row.slug, sphere: row.sphere, locale: row.locale, published: row.published,
       tgLinked: !!row.tg_owner_chat, tgCode: row.tg_code, botUsername: getBotUsername(),
       aiReady: aiConfigured(), telegramReady: tgConfigured(), igReady: igConfigured(), publicUrl: PUBLIC_URL,
-      plan: { ...planFor(row.doc), staff: activeStaff(row.doc).length, trialEnds: trialEnds(row.doc), paid: !!row.doc.paidUntil && row.doc.paidUntil > Date.now(),
+      plan: { ...planFor(row.doc), staff: activeStaff(row.doc).length, trialEnds: trialEnds(row.doc), trialDays: row.doc.trialDays || 21, locked: lockedDoc(row.doc, user.email), paid: !!row.doc.paidUntil && row.doc.paidUntil > Date.now(),
         billing: row.doc.billing ? { status: row.doc.billing.status || null, plan: row.doc.billing.plan || null, periodEnd: row.doc.billing.periodEnd || null, cancelAtEnd: !!row.doc.billing.cancelAtEnd, customer: !!row.doc.billing.customer } : null },
       stripeReady: stripeConfigured(),
       plans: pricingFor(row.doc).plans, zone: pricingFor(row.doc).zone, payable: pricingFor(row.doc).payable,
@@ -88,12 +89,12 @@ app.post("/api/auth/signup", async (c) => {
   doc.biz.cur = CURRENCIES.includes(doc.biz.cur) ? doc.biz.cur : (locale === "ru" ? "₽" : "€");
   doc.biz.mode = sphere === "beauty" ? "booking" : "request";
   Object.assign(doc, { items: [], convos: [], alerts: [], activity: [], readAt: 0, trialStart: Date.now(), team: cleanTeam(doc.team), refCode: crypto.randomBytes(5).toString("hex") });
-  for (const k of ["billing", "paidUntil", "referredBy", "refRewarded", "refMonths", "refDiscount", "trialDays"]) delete doc[k];
+  for (const k of ["billing", "paidUntil", "referredBy", "refRewarded", "refMonths", "refDiscount", "trialDays", "refActive", "refBonus"]) delete doc[k];
   // invited by another master: two free months instead of one
   const ref = String(body.data.ref || "").trim().slice(0, 20);
   if (ref) {
     const inviter = (await q(`select id from businesses where doc->>'refCode' = $1 limit 1`, [ref]))[0];
-    if (inviter) { doc.referredBy = inviter.id; doc.trialDays = 60; }
+    if (inviter) { doc.referredBy = inviter.id; doc.trialDays = 28; }
   }
   delete doc.paidUntil;
   let slug = slugify(doc.biz.name || name);
@@ -402,9 +403,9 @@ app.post("/api/track", async (c) => {
 app.get("/api/referral", auth, async (c) => {
   let row = await getBusiness("id", c.get("biz").id);
   if (!row.doc.refCode) row = (await updateDoc(row.id, (d) => { d.refCode ||= crypto.randomBytes(5).toString("hex"); })).row && await getBusiness("id", row.id);
-  const friends = await q(`select doc->>'refRewarded' as paid from businesses where doc->>'referredBy' = $1`, [row.id]);
-  const paying = friends.filter((f) => f.paid === "true").length;
-  return c.json({ code: row.doc.refCode, link: `${PUBLIC_URL || ""}/?ref=${row.doc.refCode}`, invited: friends.length, paying,
+  const friends = await q(`select doc->>'refRewarded' as paid, doc->>'refActive' as active from businesses where doc->>'referredBy' = $1`, [row.id]);
+  const paying = friends.filter((f) => f.paid === "true").length, active = friends.filter((f) => f.active === "true").length;
+  return c.json({ code: row.doc.refCode, link: `${PUBLIC_URL || ""}/?ref=${row.doc.refCode}`, invited: friends.length, active, paying, bonuses: row.doc.refBonus || 0,
     months: row.doc.refMonths || 0, discount: row.doc.refDiscount || 0, next: paying < 5 ? 5 : paying < 10 ? 10 : null });
 });
 

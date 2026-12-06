@@ -115,7 +115,7 @@ async function rewardReferrer(referrerId) {
     d.refMonths = (d.refMonths || 0) + 1;
     if (tier > (d.refDiscount || 0)) d.refDiscount = tier;
     const live = ["active", "trialing", "past_due"].includes(d.billing?.status);
-    if (!live) d.trialDays = (d.trialDays || 30) + 30; // not paying yet: the free period simply gets longer
+    if (!live) d.trialDays = (d.trialDays || 21) + 30; // not paying yet: the free period simply gets longer
   });
   const b = doc.billing || {};
   if (["active", "trialing", "past_due"].includes(b.status) && b.customer) {
