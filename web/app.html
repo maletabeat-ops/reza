@@ -1,7 +1,7 @@
 <title>Reza</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Instrument+Serif:ital@0;1&display=swap">
 <style>
 /* Reza design system.
    Layout: app shell = sidebar (248px, 76px on tablet, bottom tab bar on phones) + main column with sticky topbar.
@@ -75,13 +75,18 @@ a{color:inherit}
 .page>*{animation:rise .55s var(--ease) both;animation-delay:calc(var(--i,0) * 45ms)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-/* app tint follows the industry */
+/* Palette "porcelain & aubergine": a warm neutral base; the industry colour is only an accent */
 :root{
-  --bg:color-mix(in srgb,var(--ind) 4%,#FFFFFF);
-  --surface-2:color-mix(in srgb,var(--ind) 6%,#FFFFFF);
-  --surface-3:color-mix(in srgb,var(--ind) 11%,#FFFFFF);
-  --line:color-mix(in srgb,var(--ind) 12%,#F1EFF3);
-  --line-2:color-mix(in srgb,var(--ind) 22%,#E6E3E9);
+  --bg:color-mix(in srgb,var(--ind) 2%,#F6F2EE);
+  --surface:#FFFFFF;
+  --surface-2:color-mix(in srgb,var(--ind) 2%,#F1EBE5);
+  --surface-3:color-mix(in srgb,var(--ind) 4%,#E9E1D9);
+  --line:#E6DDD4;
+  --line-2:#D7CABF;
+  --text:#1D1519; --text-2:#4B4146; --muted:#857A7F; --edge:#1D1519;
+  --dark:#2B1726; --dark-line:#40283A; --on-dark-2:#C9B8C2;
+  --ok:#2E7A63; --ok-soft:#E0F0EA;
+  --serif:"Instrument Serif",Georgia,"Times New Roman",serif;
   --accent:var(--ind); --accent-2:color-mix(in srgb,var(--ind) 72%,#FFFFFF);
   --accent-soft:color-mix(in srgb,var(--ind) 13%,#FFFFFF);
   --grad:linear-gradient(135deg,color-mix(in srgb,var(--ind) 76%,#FFFFFF) 0%,var(--ind) 100%);
@@ -89,14 +94,16 @@ a{color:inherit}
   --glow:color-mix(in srgb,var(--ind) 62%,transparent);
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:color-mix(in srgb,var(--ind) 5%,#0B090C); --surface:color-mix(in srgb,var(--ind) 4%,#141116);
+  --text:#F4ECE6; --text-2:#CFC2C8; --muted:#9C8F96; --edge:#000000; --dark:#1A1118; --dark-line:#33232E; --ok:#5BD1A4; --ok-soft:#173329;
+  --bg:color-mix(in srgb,var(--ind) 3%,#141013); --surface:color-mix(in srgb,var(--ind) 3%,#1D171B);
   --surface-2:color-mix(in srgb,var(--ind) 8%,#18151A); --surface-3:color-mix(in srgb,var(--ind) 15%,#1D1A20);
   --line:color-mix(in srgb,var(--ind) 15%,#262229); --line-2:color-mix(in srgb,var(--ind) 25%,#332E36);
   --accent:color-mix(in srgb,var(--ind) 82%,#FFFFFF); --accent-2:color-mix(in srgb,var(--ind) 60%,#FFFFFF);
   --accent-soft:color-mix(in srgb,var(--ind) 24%,#141116);
 }}
 :root[data-theme="dark"]{
-  --bg:color-mix(in srgb,var(--ind) 5%,#0B090C); --surface:color-mix(in srgb,var(--ind) 4%,#141116);
+  --text:#F4ECE6; --text-2:#CFC2C8; --muted:#9C8F96; --edge:#000000; --dark:#1A1118; --dark-line:#33232E; --ok:#5BD1A4; --ok-soft:#173329;
+  --bg:color-mix(in srgb,var(--ind) 3%,#141013); --surface:color-mix(in srgb,var(--ind) 3%,#1D171B);
   --surface-2:color-mix(in srgb,var(--ind) 8%,#18151A); --surface-3:color-mix(in srgb,var(--ind) 15%,#1D1A20);
   --line:color-mix(in srgb,var(--ind) 15%,#262229); --line-2:color-mix(in srgb,var(--ind) 25%,#332E36);
   --accent:color-mix(in srgb,var(--ind) 82%,#FFFFFF); --accent-2:color-mix(in srgb,var(--ind) 60%,#FFFFFF);
@@ -494,7 +501,7 @@ body{transition:background-color .4s var(--ease)}
 .auth-art{margin:12px;border-radius:30px;padding:40px;display:flex;flex-direction:column;gap:28px;justify-content:space-between;min-height:calc(100dvh - 24px)}
 .auth-art .mark-big{animation:bob 6s ease-in-out infinite;filter:drop-shadow(0 30px 40px rgba(247,37,133,.45))}
 .auth-art h2{font-size:clamp(30px,3.6vw,48px);font-weight:800;letter-spacing:-.04em;line-height:1.02;max-width:14ch}
-.auth-art h2 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.auth-art h2 em{font-family:var(--serif);font-style:italic;font-weight:400;letter-spacing:-.01em;color:var(--accent-2)}
 .auth-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .auth-stats div{padding:14px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)}
 .auth-stats b{font-size:24px;font-weight:800;display:block;letter-spacing:-.03em}
@@ -523,7 +530,7 @@ body{transition:background-color .4s var(--ease)}
 .s-nav .links a:hover{background:var(--surface-2);color:var(--text)}
 .s-hero{padding-block:clamp(24px,4vw,56px) 40px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:40px;align-items:center}
 .s-hero h1{font-size:clamp(36px,4.6vw,62px);text-wrap:balance;font-weight:800;letter-spacing:-.055em;line-height:.95;margin:18px 0 20px}
-.s-hero h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.s-hero h1 em{font-family:var(--serif);font-style:italic;font-weight:400;letter-spacing:-.01em;color:var(--accent)}
 .s-hero .lead{font-size:18px;color:var(--text-2);max-width:52ch;line-height:1.55}
 .chip-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:26px}
 .vchip{height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);font-weight:700;font-size:13.5px;color:var(--text-2);background:var(--surface);transition:all .2s}
@@ -612,8 +619,8 @@ body{transition:background-color .4s var(--ease)}
 @keyframes loadbar{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
 
 /* ---------- industry accents (the Reza brand pink stays on logo and primary actions) ---------- */
-:root{--ind:#E14D86}
-:root[data-v="beauty"],.v-beauty{--ind:#E14D86}
+:root{--ind:#D9467B}
+:root[data-v="beauty"],.v-beauty{--ind:#D9467B}
 :root[data-v="artisan"],.v-artisan{--ind:#3B6FF0}
 :root[data-v="concierge"],.v-concierge{--ind:#119C90}
 :root[data-v="property"],.v-property{--ind:#7A5CF0}
@@ -728,7 +735,7 @@ a.btn,a.btn:hover{text-decoration:none}
 /* ---------- client marketplace ---------- */
 .c-hero{padding-block:clamp(28px,5vw,60px) 0;display:grid;gap:14px}
 .c-hero h1{font-size:clamp(34px,5vw,64px);font-weight:800;letter-spacing:-.05em;line-height:.98;max-width:16ch}
-.c-hero h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.c-hero h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--accent)}
 .c-search{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:8px;padding:8px;border-radius:20px;background:var(--surface);border:1.5px solid var(--edge);box-shadow:0 4px 0 var(--edge),var(--sh-pink);max-width:860px;margin-top:10px}
 .c-search label{display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:14px;background:var(--surface-2);color:var(--muted)}
 .c-search input{border:0;background:none;outline:none;height:48px;flex:1;min-width:0;font-weight:650;color:var(--text)}
@@ -1317,7 +1324,7 @@ const fmtDay = (s,l) => new Intl.DateTimeFormat(loc(l),{weekday:"long",day:"nume
 const fmtShort = (s) => new Intl.DateTimeFormat(loc(),{day:"numeric",month:"short"}).format(parseIso(s));
 const money = (n) => new Intl.NumberFormat(loc(),{maximumFractionDigits:0}).format(n) + " " + ((SRV && SRV.on && SRV.doc) ? SRV.doc.biz.cur : t("cur"));
 const avgT = () => V[vk].base[lang==="ru" ? 2 : 1];
-const defCh = () => lang==="ru" ? "TG" : "WA";
+const defCh = () => (SRV && SRV.on) ? (lang==="ru" ? "TG" : "IG") : (lang==="ru" ? "TG" : "WA");
 const VICON = {beauty:"polish", artisan:"wrench", concierge:"key", property:"building"};
 const indTile = (k=vk, cls="") => `<span class="ind-tile v-${k} ${cls}">${ic(VICON[k])}</span>`;
 const indBadge = (k=vk) => `<span class="ind-badge v-${k}">${ic(VICON[k])}${esc(V[k].label[lang])}</span>`;
@@ -1600,7 +1607,7 @@ function dashNumbers(){
   const revenue = base[0]*avgT() + real.reduce((a,i) => a + (i.price||i.value||0), 0);
   const newCount = isBooking() ? st.items.filter(i => { const d = (parseIso(i.date)-parseIso(iso(new Date())))/864e5; return d>=0 && d<=6; }).length : st.items.filter(i => i.stage==="new").length;
   const active = st.convos.filter(c => ["ai","waiting"].includes(c.status) || c.human).length + (msgs.length?1:0);
-  return {daily, todayCount, handled, revenue, newCount, active};
+  return {daily, todayCount, handled, revenue, newCount, active, resp: 8};
 }
 function pageDashboard(){
   const st = S(), N = dashNumbers(), h = new Date().getHours();
@@ -1630,7 +1637,7 @@ function pageDashboard(){
         <div class="big num"><span data-count="${N.todayCount}">${N.todayCount}</span><small>${t("hero_unit")}</small></div>
         <p class="sub">${N.todayCount} ${t("hero_sub")}</p>
         <div class="mini-stats">
-          <div><span>${t("hs_resp")}</span><b class="num">${t("sec")(8)}</b></div>
+          <div><span>${t("hs_resp")}</span><b class="num">${N.resp != null ? t("sec")(N.resp) : "—"}</b></div>
           <div><span>${t("hs_auto")}</span><b class="num">${auto}%</b></div>
           <div><span>${t("hs_handed")}</span><b class="num">${handed}</b></div>
         </div>
@@ -2079,7 +2086,7 @@ function pageAnalytics(){
     <div class="kpi-row">
       <div class="card kpi"><span class="lab">${t("an_total")}</span><span class="val num">${nf(total)}</span><span class="delta">+18% <span>${t("vs_14")}</span></span></div>
       <div class="card kpi"><span class="lab">${isBooking()?t("f2_b"):t("f2_r")}</span><span class="val num">${nf(conv)}</span><span class="delta">${Math.round(conv/total*100)}% <span>${t("f1").toLowerCase()}</span></span></div>
-      <div class="card kpi"><span class="lab">${t("hs_resp")}</span><span class="val num">${t("sec")(8)}</span><span class="delta">−${t("sec")(2)} <span>${t("vs_14")}</span></span></div>
+      <div class="card kpi"><span class="lab">${t("hs_resp")}</span><span class="val num">${N.resp != null ? t("sec")(N.resp) : "—"}</span>${SRV && SRV.on ? "" : `<span class="delta">−${t("sec")(2)} <span>${t("vs_14")}</span></span>`}</div>
       <div class="card kpi accent"><span class="ic">${ic("clock")}</span><span class="lab">${t("an_saved")}</span><span class="val num">${Math.round(total*7/60)}</span><span class="delta" style="color:var(--muted)">${t("an_hours")}</span></div>
     </div>
     <div class="dash-grid">
@@ -3085,7 +3092,10 @@ dashNumbers = function(){
   const auto = total ? Math.round(100 * (1 - d.convos.filter(c => c.status==="waiting" || c.human).length / total)) : 0;
   const k = (x) => d.activity.filter(a => x.includes(a.kind)).length, sum = Math.max(1, k(["book","req","reply","handoff"]));
   const pct = (n) => Math.round(n*100/sum);
-  return {daily, todayCount: daily[13], handled: total, revenue, auto,
+  const gaps = [];
+  d.convos.forEach(c => c.msgs.forEach((m, i) => { if(m.from !== "client") return; const r = c.msgs.slice(i+1).find(x => x.from === "bot" || x.from === "owner"); if(r && r.ts && m.ts && r.ts >= m.ts && r.ts - m.ts < 864e5) gaps.push((r.ts - m.ts) / 1000); }));
+  const resp = gaps.length ? Math.max(1, Math.round(gaps.sort((a,b) => a-b)[Math.floor(gaps.length/2)])) : null;
+  return {daily, todayCount: daily[13], handled: total, revenue, auto, resp,
     newCount: isBooking() ? items.filter(i => i.date >= today).length : items.filter(i => i.stage==="new").length,
     active: d.convos.filter(c => c.status !== "done").length,
     cats: [[t("cat1"), pct(k(["book","req"]))], [t("cat2"), pct(k(["reply"]))], [t("cat4"), pct(k(["handoff"]))]]};
