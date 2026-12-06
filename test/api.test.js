@@ -443,6 +443,14 @@ test("public demo answers without an account and shows the booking it made", asy
   assert.equal((await call("/api/demo/chat", { method: "POST", body: { locale: "fr", text: "" } })).status, 400);
 });
 
+test("page addresses keep accented letters readable", async () => {
+  const keep = cookie; cookie = "";
+  const d = { ...doc, biz: { ...doc.biz, name: "Atelier Inès Beauté" } };
+  const r = await call("/api/auth/signup", { method: "POST", body: { name: "Inès", email: "ines@test.fr", password: "secret1", sphere: "beauty", locale: "fr", doc: d } });
+  assert.match(r.json.business.slug, /^atelier-ines-beaute/);
+  cookie = keep;
+});
+
 test("waiting list and the catalogue threshold", async () => {
   assert.equal((await call("/api/waitlist", { method: "POST", body: { email: "plombier@test.fr", sector: "artisan", city: "Lyon", locale: "fr" } })).status, 200);
   assert.equal((await call("/api/waitlist", { method: "POST", body: { email: "nope", sector: "artisan" } })).status, 400);
