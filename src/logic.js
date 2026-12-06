@@ -70,7 +70,10 @@ const planBySize = (doc) => { const n = Math.max(1, activeStaff(doc).length); re
 // Prices depend on the country of the business (price zones in geo.js)
 export function pricingFor(tzOrDoc) {
   const tz = typeof tzOrDoc === "string" ? tzOrDoc : tzOrDoc?.biz?.tz;
-  const country = countryOf(tz), zone = zoneOf(country), table = PRICES[zone] || PRICES.A;
+  return pricingForCountry(countryOf(tz));
+}
+export function pricingForCountry(country) {
+  const zone = zoneOf(country), table = PRICES[zone] || PRICES.A;
   return { country, zone, payable: zone !== "X", plans: PLANS.map((p) => ({ ...p, eur: table[p.id], local: localHint(country, table[p.id]) })) };
 }
 export const planFor = (doc) => { const base = planBySize(doc); return pricingFor(doc).plans.find((p) => p.id === base.id); };

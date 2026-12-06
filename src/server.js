@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 import { initDb, q, getBusiness, updateDoc, fixRow } from "./db.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
-import { buildSystem, applyDecision, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, trialEnds } from "./logic.js";
+import { buildSystem, applyDecision, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
@@ -359,7 +359,7 @@ app.post("/api/waitlist", async (c) => {
 });
 
 // prices for the visitor's region (the landing page sends the browser time zone)
-app.get("/api/public/pricing", (c) => c.json(pricingFor(String(c.req.query("tz") || ""))));
+app.get("/api/public/pricing", (c) => c.json(c.req.query("country") ? pricingForCountry(String(c.req.query("country")).toUpperCase().slice(0, 2)) : pricingFor(String(c.req.query("tz") || ""))));
 
 // ---------- owner statistics ----------
 app.get("/api/admin/stats", auth, async (c) => {
