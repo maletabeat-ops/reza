@@ -8,7 +8,7 @@ import crypto from "node:crypto";
 import { initDb, q, getBusiness, updateDoc, fixRow } from "./db.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
-import { buildSystem, applyDecision, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, TRIAL_DAYS } from "./logic.js";
+import { buildSystem, applyDecision, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, trialEnds } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
@@ -49,7 +49,7 @@ function meJson(user, row) {
       slug: row.slug, sphere: row.sphere, locale: row.locale, published: row.published,
       tgLinked: !!row.tg_owner_chat, tgCode: row.tg_code, botUsername: getBotUsername(),
       aiReady: aiConfigured(), telegramReady: tgConfigured(), igReady: igConfigured(), publicUrl: PUBLIC_URL,
-      plan: { ...planFor(row.doc), staff: activeStaff(row.doc).length, trialEnds: (row.doc.trialStart || Date.now()) + TRIAL_DAYS * 864e5, paid: !!row.doc.paidUntil && row.doc.paidUntil > Date.now(),
+      plan: { ...planFor(row.doc), staff: activeStaff(row.doc).length, trialEnds: trialEnds(row.doc), paid: !!row.doc.paidUntil && row.doc.paidUntil > Date.now(),
         billing: row.doc.billing ? { status: row.doc.billing.status || null, plan: row.doc.billing.plan || null, periodEnd: row.doc.billing.periodEnd || null, cancelAtEnd: !!row.doc.billing.cancelAtEnd, customer: !!row.doc.billing.customer } : null },
       stripeReady: stripeConfigured(),
       plans: pricingFor(row.doc).plans, zone: pricingFor(row.doc).zone, payable: pricingFor(row.doc).payable,
@@ -72,6 +72,7 @@ const SignupBody = z.object({
   sphere: z.enum(["beauty", "artisan", "concierge", "property"]),
   locale: z.enum(["ru", "fr", "de"]),
   doc: z.record(z.string(), z.any()),
+  ref: z.string().max(40).optional(),
 });
 app.post("/api/auth/signup", async (c) => {
   const body = SignupBody.safeParse(await c.req.json().catch(() => ({})));
@@ -86,7 +87,14 @@ app.post("/api/auth/signup", async (c) => {
   doc.biz.tz = typeof doc.biz.tz === "string" && tzOk(doc.biz.tz) ? doc.biz.tz : TZ_DEFAULT[locale];
   doc.biz.cur = CURRENCIES.includes(doc.biz.cur) ? doc.biz.cur : (locale === "ru" ? "₽" : "€");
   doc.biz.mode = sphere === "beauty" ? "booking" : "request";
-  Object.assign(doc, { items: [], convos: [], alerts: [], activity: [], readAt: 0, trialStart: Date.now(), team: cleanTeam(doc.team) });
+  Object.assign(doc, { items: [], convos: [], alerts: [], activity: [], readAt: 0, trialStart: Date.now(), team: cleanTeam(doc.team), refCode: crypto.randomBytes(5).toString("hex") });
+  for (const k of ["billing", "paidUntil", "referredBy", "refRewarded", "refMonths", "refDiscount", "trialDays"]) delete doc[k];
+  // invited by another master: two free months instead of one
+  const ref = String(body.data.ref || "").trim().slice(0, 20);
+  if (ref) {
+    const inviter = (await q(`select id from businesses where doc->>'refCode' = $1 limit 1`, [ref]))[0];
+    if (inviter) { doc.referredBy = inviter.id; doc.trialDays = 60; }
+  }
   delete doc.paidUntil;
   let slug = slugify(doc.biz.name || name);
   if (await getBusiness("slug", slug)) slug = `${slug}-${crypto.randomBytes(2).toString("hex")}`;
@@ -365,6 +373,16 @@ app.post("/api/track", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   await trackView({ path: String(b.path || ""), tz: String(b.tz || ""), ref: String(b.ref || "") }).catch(() => {});
   return c.body(null, 204);
+});
+
+// ---------- referral programme ----------
+app.get("/api/referral", auth, async (c) => {
+  let row = await getBusiness("id", c.get("biz").id);
+  if (!row.doc.refCode) row = (await updateDoc(row.id, (d) => { d.refCode ||= crypto.randomBytes(5).toString("hex"); })).row && await getBusiness("id", row.id);
+  const friends = await q(`select doc->>'refRewarded' as paid from businesses where doc->>'referredBy' = $1`, [row.id]);
+  const paying = friends.filter((f) => f.paid === "true").length;
+  return c.json({ code: row.doc.refCode, link: `${PUBLIC_URL || ""}/?ref=${row.doc.refCode}`, invited: friends.length, paying,
+    months: row.doc.refMonths || 0, discount: row.doc.refDiscount || 0, next: paying < 5 ? 5 : paying < 10 ? 10 : null });
 });
 
 // ---------- subscription (Stripe) ----------

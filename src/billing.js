@@ -2,7 +2,7 @@
 // No manual setup in Stripe: the monthly prices are created on first use (looked up by their lookup_key).
 import crypto from "node:crypto";
 import { q, updateDoc } from "./db.js";
-import { planFor, pricingFor, TRIAL_DAYS } from "./logic.js";
+import { planFor, pricingFor, trialEnds } from "./logic.js";
 
 const KEY = process.env.STRIPE_SECRET_KEY || "";
 const HOOK = process.env.STRIPE_WEBHOOK_SECRET || "";
@@ -62,12 +62,13 @@ export async function checkoutUrl(row, user, publicUrl) {
   const zone = pricingFor(row.doc).zone;
   if (zone === "X") throw Object.assign(new Error("payments are not available in this region"), { code: "region_unavailable" });
   const plan = planFor(row.doc), price = await priceFor(plan, zone), customer = await customerFor(row, user);
-  const trialEnd = Math.floor(((row.doc.trialStart || Date.now()) + TRIAL_DAYS * 864e5) / 1000);
+  const trialEnd = Math.floor(trialEnds(row.doc) / 1000);
+  const coupon = row.doc.refDiscount ? await couponFor(row.doc.refDiscount) : null;
   const s = await stripe("POST", "/checkout/sessions", {
     mode: "subscription", customer, client_reference_id: row.id,
     line_items: [{ price, quantity: 1 }],
     success_url: `${publicUrl}/?billing=ok#profile`, cancel_url: `${publicUrl}/?billing=cancel#profile`,
-    allow_promotion_codes: "true", locale: ["fr", "de", "ru"].includes(row.locale) ? row.locale : "auto",
+    ...(coupon ? { discounts: [{ coupon }] } : { allow_promotion_codes: "true" }), locale: ["fr", "de", "ru"].includes(row.locale) ? row.locale : "auto",
     subscription_data: { metadata: { biz: row.id }, ...(trialEnd - Date.now() / 1000 > 2 * 86400 ? { trial_end: trialEnd } : {}) },
   });
   return s.url;
@@ -98,6 +99,32 @@ export async function cancelForBusiness(doc) {
   try { await stripe("DELETE", `/subscriptions/${id}`); } catch (err) { console.error("[stripe] cancel", err.message); }
 }
 
+// ---------- referral rewards ----------
+// Stripe coupons for the referral tiers: 5 paying friends → −30 % forever, 10 → free forever
+async function couponFor(percent) {
+  const id = `reza_ref_${percent}`;
+  try { await stripe("GET", `/coupons/${id}`); }
+  catch { await stripe("POST", "/coupons", { id, percent_off: percent, duration: "forever", name: percent === 100 ? "Réza — 10 amies invitées" : `Réza — parrainage −${percent} %` }); }
+  return id;
+}
+// A friend paid for the first time: the master who invited her gets a free month (and maybe a tier)
+async function rewardReferrer(referrerId) {
+  const paying = (await q(`select count(*)::int as n from businesses where doc->>'referredBy' = $1 and doc->>'refRewarded' = 'true'`, [referrerId]))[0].n;
+  const tier = paying >= 10 ? 100 : paying >= 5 ? 30 : 0;
+  const { doc } = await updateDoc(referrerId, (d) => {
+    d.refMonths = (d.refMonths || 0) + 1;
+    if (tier > (d.refDiscount || 0)) d.refDiscount = tier;
+    const live = ["active", "trialing", "past_due"].includes(d.billing?.status);
+    if (!live) d.trialDays = (d.trialDays || 30) + 30; // not paying yet: the free period simply gets longer
+  });
+  const b = doc.billing || {};
+  if (["active", "trialing", "past_due"].includes(b.status) && b.customer) {
+    const plan = planFor(doc);
+    await stripe("POST", `/customers/${b.customer}/balance_transactions`, { amount: -plan.eur * 100, currency: "eur", description: "Réza — 1 mois offert (parrainage)" });
+    if (tier && b.subscription) await stripe("POST", `/subscriptions/${b.subscription}`, { discounts: [{ coupon: await couponFor(tier) }] });
+  }
+}
+
 // ---------- webhooks ----------
 export function validWebhook(raw, header, now = Date.now()) {
   if (!HOOK || !header) return false;
@@ -124,6 +151,12 @@ async function saveSubscription(bizId, sub) {
       periodEnd: periodEnd ? periodEnd * 1000 : null, cancelAtEnd: !!sub.cancel_at_period_end };
     d.paidUntil = paid && periodEnd ? periodEnd * 1000 + 3 * 864e5 : null; // three days of grace for card retries
   });
+  // the first real payment of an invited master rewards the one who invited her (once)
+  if (sub.status === "active") {
+    let referrer = null;
+    await updateDoc(bizId, (d) => { if (d.referredBy && !d.refRewarded) { d.refRewarded = true; referrer = d.referredBy; } });
+    if (referrer) await rewardReferrer(referrer).catch((e) => console.error("[referral]", e.message));
+  }
 }
 
 export async function handleWebhook(event) {

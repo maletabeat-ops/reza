@@ -30,7 +30,7 @@ const igMock = http.createServer((req, res) => {
 const ST_PORT = 3996, ST_HOOK = "whsec_test", stCalls = [];
 const stSub = (lookup) => ({ id: "sub_1", object: "subscription", customer: "cus_1", status: "trialing", cancel_at_period_end: false,
   items: { data: [{ id: "si_1", price: { id: "price_" + lookup, lookup_key: lookup }, current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400 }] } });
-let stLookup = "reza_solo_eur_v1";
+let stLookup = "reza_solo_eur_v1", stCustomers = 0;
 const stMock = http.createServer((req, res) => {
   let body = ""; req.on("data", (c) => (body += c));
   req.on("end", () => {
@@ -38,7 +38,10 @@ const stMock = http.createServer((req, res) => {
     stCalls.push({ method: req.method, path: u.pathname, form: f, auth: req.headers.authorization });
     if (u.pathname === "/v1/prices" && req.method === "GET") return out({ data: [] });
     if (u.pathname === "/v1/prices") return out({ id: "price_" + f.lookup_key, lookup_key: f.lookup_key });
-    if (u.pathname === "/v1/customers") return out({ id: "cus_1" });
+    if (u.pathname === "/v1/customers") return out({ id: "cus_" + (++stCustomers) });
+    if (/^\/v1\/customers\/[^/]+\/balance_transactions$/.test(u.pathname)) return out({ id: "cbtxn_1", amount: Number(f.amount) });
+    if (u.pathname.startsWith("/v1/coupons/") && req.method === "GET") return out({ error: { message: "No such coupon" } }, 404);
+    if (u.pathname === "/v1/coupons") return out({ id: f.id, percent_off: Number(f.percent_off) });
     if (u.pathname === "/v1/checkout/sessions") return out({ id: "cs_1", url: "https://checkout.stripe.test/cs_1" });
     if (u.pathname === "/v1/billing_portal/sessions") return out({ url: "https://billing.stripe.test/p_1" });
     if (u.pathname === "/v1/subscriptions/sub_1" && req.method === "GET") return out(stSub(stLookup));
@@ -409,6 +412,35 @@ test("subscription: pay after the free month, webhook activates it, plan follows
   const d2 = (await call("/api/state")).json.doc; d2.billing = { status: "active" }; d2.paidUntil = Date.now() + 1e12;
   const put = await call("/api/state", { method: "PUT", body: { doc: d2, deleted: [] } });
   assert.equal(put.json.doc.billing.plan, "team");
+});
+
+test("referral: the invited master gets 2 months, the inviter a free month after the first payment", async () => {
+  const keep = cookie; cookie = "";
+  await call("/api/auth/signup", { method: "POST", body: { name: "Lea", email: "inviter@test.fr", password: "secret1", sphere: "beauty", locale: "fr", doc: { ...doc, biz: { ...doc.biz, tz: "Europe/Paris" } } } });
+  const r = (await call("/api/referral")).json;
+  assert.match(r.code, /^[0-9a-f]{10}$/); assert.equal(r.invited, 0);
+  const inviterTrial = (await call("/api/me")).json.business.plan.trialEnds;
+  const inviterCookie = cookie; cookie = "";
+  await call("/api/auth/signup", { method: "POST", body: { name: "Zoe", email: "invited@test.fr", password: "secret1", sphere: "beauty", locale: "fr", ref: r.code, doc: { ...doc, biz: { ...doc.biz, tz: "Europe/Paris" } } } });
+  const me = (await call("/api/me")).json;
+  assert.ok(me.business.plan.trialEnds - Date.now() > 55 * 864e5, "invited: two free months");
+  // she subscribes, and her first real payment arrives
+  assert.equal((await call("/api/billing/checkout", { method: "POST", body: {} })).status, 200);
+  const cus = "cus_" + stCustomers;
+  const sub = { ...stSub("reza_solo_eur_v1"), id: "sub_9", customer: cus, status: "active" };
+  assert.equal((await stHook({ type: "customer.subscription.updated", data: { object: sub } })).status, 200);
+  cookie = inviterCookie;
+  const after = (await call("/api/referral")).json;
+  assert.equal(after.invited, 1); assert.equal(after.paying, 1); assert.equal(after.months, 1);
+  assert.ok((await call("/api/me")).json.business.plan.trialEnds - inviterTrial > 29 * 864e5, "inviter not paying yet: a month added to the free period");
+  // the reward is given once
+  await stHook({ type: "customer.subscription.updated", data: { object: sub } });
+  assert.equal((await call("/api/referral")).json.months, 1);
+  // a forged code does nothing
+  cookie = "";
+  await call("/api/auth/signup", { method: "POST", body: { name: "X", email: "forged@test.fr", password: "secret1", sphere: "beauty", locale: "fr", ref: "nope", doc } });
+  assert.ok((await call("/api/me")).json.business.plan.trialEnds - Date.now() < 31 * 864e5);
+  cookie = keep;
 });
 
 test("account deletion needs the password and removes the business", async () => {
