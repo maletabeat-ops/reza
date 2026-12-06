@@ -15,7 +15,8 @@ import { tx, fmtDay } from "./i18n.js";
 import { legalPage, pickLang } from "./legal.js";
 import { isAdmin, migrateAdmin, trackView, adminStats } from "./admin.js";
 import { demoReply, demoSalon } from "./demo.js";
-import { lockedDoc } from "./access.js";
+import { lockedDoc, blockedDoc } from "./access.js";
+import { countryOf, isBlockedCountry } from "./geo.js";
 import { CURRENCIES } from "./geo.js";
 import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, validWebhook, handleWebhook as handleStripeWebhook } from "./billing.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram } from "./instagram.js";
@@ -50,7 +51,7 @@ function meJson(user, row) {
       slug: row.slug, sphere: row.sphere, locale: row.locale, published: row.published,
       tgLinked: !!row.tg_owner_chat, tgCode: row.tg_code, botUsername: getBotUsername(),
       aiReady: aiConfigured(), telegramReady: tgConfigured(), igReady: igConfigured(), publicUrl: PUBLIC_URL,
-      plan: { ...planFor(row.doc), staff: activeStaff(row.doc).length, trialEnds: trialEnds(row.doc), trialDays: row.doc.trialDays || 21, locked: lockedDoc(row.doc, user.email), paid: !!row.doc.paidUntil && row.doc.paidUntil > Date.now(),
+      plan: { ...planFor(row.doc), staff: activeStaff(row.doc).length, trialEnds: trialEnds(row.doc), trialDays: row.doc.trialDays || 21, locked: lockedDoc(row.doc, user.email), blocked: blockedDoc(row.doc, user.email), paid: !!row.doc.paidUntil && row.doc.paidUntil > Date.now(),
         billing: row.doc.billing ? { status: row.doc.billing.status || null, plan: row.doc.billing.plan || null, periodEnd: row.doc.billing.periodEnd || null, cancelAtEnd: !!row.doc.billing.cancelAtEnd, customer: !!row.doc.billing.customer } : null },
       stripeReady: stripeConfigured(),
       plans: pricingFor(row.doc).plans, zone: pricingFor(row.doc).zone, payable: pricingFor(row.doc).payable,
@@ -81,12 +82,14 @@ app.post("/api/auth/signup", async (c) => {
   const { name, email, password, sphere, locale, doc } = body.data;
   if ((await q(`select 1 from users where email = $1`, [email])).length) return bad(c, "email_taken", 409);
   if (!doc.biz || !Array.isArray(doc.biz.services)) return bad(c, "invalid");
+  // not available in Russia and Belarus
+  if (isBlockedCountry(countryOf(doc.biz.tz)) || doc.biz.cur === "₽") return bad(c, "region_blocked", 403);
   const userId = newId("u_");
   await q(`insert into users (id, email, name, pass) values ($1,$2,$3,$4)`, [userId, email, name, hashPassword(password)]);
   // time zone from the owner's device (validated), currency chosen in the form; sensible defaults otherwise
   const tzOk = (tz) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } };
   doc.biz.tz = typeof doc.biz.tz === "string" && tzOk(doc.biz.tz) ? doc.biz.tz : TZ_DEFAULT[locale];
-  doc.biz.cur = CURRENCIES.includes(doc.biz.cur) ? doc.biz.cur : (locale === "ru" ? "₽" : "€");
+  doc.biz.cur = CURRENCIES.includes(doc.biz.cur) ? doc.biz.cur : (locale === "ru" ? "₸" : "€");
   doc.biz.mode = sphere === "beauty" ? "booking" : "request";
   Object.assign(doc, { items: [], convos: [], alerts: [], activity: [], readAt: 0, trialStart: Date.now(), team: cleanTeam(doc.team), refCode: crypto.randomBytes(5).toString("hex") });
   for (const k of ["billing", "paidUntil", "referredBy", "refRewarded", "refMonths", "refDiscount", "trialDays", "refActive", "refBonus"]) delete doc[k];
@@ -225,12 +228,12 @@ const publicMaster = (row) => {
 };
 app.get("/api/public/masters", async (c) => {
   const rows = await q(`select * from businesses where published = true and sphere in ('beauty','artisan') order by updated_at desc limit 200`);
-  const masters = rows.map(fixRow).map(publicMaster);
+  const masters = rows.map(fixRow).filter((r) => !isBlockedCountry(countryOf(r.doc.biz.tz)) && r.doc.biz.cur !== "₽").map(publicMaster);
   return c.json({ masters, soon: masters.length < Number(process.env.CATALOG_MIN || 10) });
 });
 app.get("/api/public/masters/:slug", async (c) => {
   const row = await getBusiness("slug", c.req.param("slug"));
-  if (!row || !row.published) return bad(c, "not_found", 404);
+  if (!row || !row.published || blockedDoc(row.doc, "")) return bad(c, "not_found", 404);
   return c.json({ master: publicMaster(row) });
 });
 const BookBody = z.object({
@@ -244,7 +247,7 @@ app.post("/api/public/masters/:slug/book", async (c) => {
   const body = BookBody.safeParse(await c.req.json().catch(() => ({})));
   if (!body.success) return bad(c, "invalid");
   const row = await getBusiness("slug", c.req.param("slug"));
-  if (!row || !row.published) return bad(c, "not_found", 404);
+  if (!row || !row.published || blockedDoc(row.doc, "")) return bad(c, "not_found", 404);
   const b = body.data, T = tx(row.locale);
   let note = null, itemId = null;
   const res = await updateDoc(row.id, (d) => {
@@ -308,7 +311,7 @@ app.get("/api/public/masters/:slug/chat", async (c) => {
   const sid = c.req.query("sid") || "";
   if (!WEB_SID.test(sid)) return bad(c, "invalid");
   const row = await getBusiness("slug", c.req.param("slug"));
-  if (!row || !row.published) return bad(c, "not_found", 404);
+  if (!row || !row.published || blockedDoc(row.doc, "")) return bad(c, "not_found", 404);
   return c.json({ msgs: webView(row.doc.convos.find((x) => x.id === "web" + sid)) });
 });
 app.post("/api/public/masters/:slug/chat", async (c) => {
@@ -316,7 +319,7 @@ app.post("/api/public/masters/:slug/chat", async (c) => {
   const text = String(b.text || "").trim().slice(0, 1000);
   if (!text) return bad(c, "empty");
   const row = await getBusiness("slug", c.req.param("slug"));
-  if (!row || !row.published) return bad(c, "not_found", 404);
+  if (!row || !row.published || blockedDoc(row.doc, "")) return bad(c, "not_found", 404);
   const ip = (c.req.header("x-forwarded-for") || "").split(",")[0].trim() || "local";
   let sid = String(b.sid || "");
   if (!WEB_SID.test(sid)) sid = crypto.randomBytes(18).toString("base64url");

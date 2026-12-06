@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { tx, fmtDay } from "./i18n.js";
 import { countryOf, zoneOf, PRICES, localHint } from "./geo.js";
 
-export const TZ_DEFAULT = { ru: "Europe/Moscow", fr: "Europe/Paris", de: "Europe/Berlin" };
+export const TZ_DEFAULT = { ru: "Asia/Almaty", fr: "Europe/Paris", de: "Europe/Berlin" };
 const pad = (n) => String(n).padStart(2, "0");
 export const uid = () => crypto.randomBytes(6).toString("base64url");
 export const toMin = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };

@@ -20,6 +20,8 @@ export const countryOf = (tz) => TZ_COUNTRY[tz] || (typeof tz === "string" && tz
 const ZONE_B = new Set(["RS", "ME", "BA", "MK", "AL", "MD", "BG", "RO"]);
 const ZONE_C = new Set(["KZ", "GE", "AM", "UZ", "KG", "AZ", "TJ", "TM"]);
 const NO_PAY = new Set(["RU", "BY"]);
+// Réza is not offered in Russia and Belarus (EU sanctions)
+export const isBlockedCountry = (country) => NO_PAY.has(country);
 export const PRICES = { A: { solo: 19, team: 49, salon: 99 }, B: { solo: 12, team: 29, salon: 59 }, C: { solo: 9, team: 24, salon: 49 } };
 export function zoneOf(country) {
   if (NO_PAY.has(country)) return "X";

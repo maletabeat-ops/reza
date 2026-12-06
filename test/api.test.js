@@ -108,7 +108,7 @@ test("sign up, session and duplicate e-mail", async () => {
   slug = r.json.business.slug; tgCode = r.json.business.tgCode;
   assert.match(slug, /^studio-test/);
   assert.equal(typeof r.json.doc, "object", "document is stored as JSON, not as a string");
-  assert.equal(r.json.doc.biz.cur, "₽");
+  assert.equal(r.json.doc.biz.cur, "₸", "Russian-language sign-up without a time zone: Kazakhstan defaults");
   const me = await call("/api/me");
   assert.equal(me.json.user.email, "anna@test.dev");
   const dup = await call("/api/auth/signup", { method: "POST", body: { name: "X", email: "anna@test.dev", password: "secret1", sphere: "beauty", locale: "ru", doc } });
@@ -128,7 +128,7 @@ test("dashboard saves settings and keeps server-only fields", async () => {
   const put = await call("/api/state", { method: "PUT", body: { doc: d, deleted: [] } });
   assert.equal(put.status, 200);
   assert.equal(put.json.doc.biz.name, "Studio Renamed");
-  assert.equal(put.json.doc.biz.cur, "₽", "invalid currency is ignored");
+  assert.equal(put.json.doc.biz.cur, "₸", "invalid currency is ignored");
 });
 
 let slot;
@@ -361,6 +361,8 @@ test("currency can be switched to a valid value only", async () => {
   assert.equal((await call("/api/state", { method: "PUT", body: { doc: d } })).json.doc.biz.cur, "€");
   d.biz.cur = "$";
   assert.equal((await call("/api/state", { method: "PUT", body: { doc: d } })).json.doc.biz.cur, "€");
+  d.biz.cur = "₽";
+  assert.equal((await call("/api/state", { method: "PUT", body: { doc: d } })).json.doc.biz.cur, "€", "roubles cannot be chosen");
 });
 
 test("reminders endpoint is protected", async () => {
@@ -372,8 +374,12 @@ test("reminders endpoint is protected", async () => {
 test("subscription: pay after the free month, webhook activates it, plan follows the team", async () => {
   let me = await call("/api/me");
   assert.equal(me.json.business.stripeReady, true);
-  assert.equal(me.json.business.payable, false, "Moscow time zone: no payments (sanctions), free pilot");
-  assert.equal((await call("/api/billing/checkout", { method: "POST", body: {} })).status, 403);
+  // Russia and Belarus: no sign-up at all
+  const keepC = cookie; cookie = "";
+  assert.equal((await call("/api/auth/signup", { method: "POST", body: { name: "Ivan", email: "ivan@test.ru", password: "secret1", sphere: "beauty", locale: "ru", doc: { ...doc, biz: { ...doc.biz, tz: "Europe/Moscow" } } } })).status, 403);
+  assert.equal((await call("/api/auth/signup", { method: "POST", body: { name: "Ivan", email: "ivan2@test.ru", password: "secret1", sphere: "beauty", locale: "ru", doc: { ...doc, biz: { ...doc.biz, cur: "₽", tz: "Asia/Almaty" } } } })).status, 403);
+  cookie = keepC;
+  assert.equal(me.json.business.payable, true);
   // regional prices
   const kz = (await call("/api/public/pricing?tz=Asia/Almaty")).json;
   assert.equal(kz.zone, "C"); assert.deepEqual(kz.plans.map((p) => p.eur), [9, 24, 49]); assert.equal(kz.plans[0].local.cur, "₸");
@@ -460,7 +466,10 @@ test("after the free period the AI pauses, except for the owner of Réza and fre
   assert.equal(lockedDoc({ ...old, trialStart: Date.now() - 22 * 864e5 }, "someone@test.fr"), false, "still in the grace days");
   assert.equal(lockedDoc({ ...old, paidUntil: Date.now() + 864e5 }, "someone@test.fr"), false, "paid");
   assert.equal(lockedDoc(old, "boss@test.dev"), false, "admin");
-  assert.equal(lockedDoc({ ...old, biz: { tz: "Europe/Moscow" } }, "someone@test.fr"), false, "free pilot");
+  const { blockedDoc } = await import("../src/access.js");
+  assert.equal(blockedDoc({ biz: { tz: "Europe/Moscow" } }, "someone@test.fr"), true, "Russia: no service");
+  assert.equal(blockedDoc({ biz: { tz: "Europe/Moscow" } }, "boss@test.dev"), false, "the owner can still test");
+  assert.equal(blockedDoc({ biz: { tz: "Asia/Almaty", cur: "₸" } }, "someone@test.fr"), false);
   assert.equal(lockedDoc({ ...old, trialDays: 45 }, "someone@test.fr"), false, "earned weeks");
 });
 

@@ -2,9 +2,12 @@
 // Never paused: the owner of Réza (ADMIN_EMAILS) and regions where payments are off (free pilot).
 import { q, updateDoc } from "./db.js";
 import { pricingFor, trialEnds } from "./logic.js";
+import { countryOf, isBlockedCountry } from "./geo.js";
 import { isAdmin } from "./admin.js";
 
 export const GRACE_DAYS = 3;
+// businesses in Russia or Belarus: no service at all (the owner of Réza is exempt for testing)
+export const blockedDoc = (doc, ownerEmail) => !isAdmin(ownerEmail) && (isBlockedCountry(countryOf(doc?.biz?.tz)) || doc?.biz?.cur === "₽");
 export function lockedDoc(doc, ownerEmail) {
   if (isAdmin(ownerEmail) || !pricingFor(doc).payable) return false;
   if (doc.paidUntil && doc.paidUntil > Date.now()) return false;
@@ -13,6 +16,10 @@ export function lockedDoc(doc, ownerEmail) {
 export async function isLocked(row) {
   const u = (await q(`select email from users where id = $1`, [row.user_id]))[0];
   return lockedDoc(row.doc, u?.email);
+}
+export async function isBlocked(row) {
+  const u = (await q(`select email from users where id = $1`, [row.user_id]))[0];
+  return blockedDoc(row.doc, u?.email);
 }
 
 // An invited master got her first real client answer: the master who invited her gets +3 weeks (once).

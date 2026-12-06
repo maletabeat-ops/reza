@@ -5,7 +5,7 @@ import { q, getBusiness, updateDoc } from "./db.js";
 import { tx, fmtDay } from "./i18n.js";
 import { buildSystem, applyDecision, toMessages, inHoursNow, uid, freeSlots } from "./logic.js";
 import { decide, aiConfigured } from "./ai.js";
-import { isLocked, rewardActivation } from "./access.js";
+import { isLocked, isBlocked, rewardActivation } from "./access.js";
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
 
@@ -151,9 +151,10 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
   const locale = row.locale, T = tx(locale), convo = doc.convos.find((x) => x.id === convoId);
 
   // 2) the owner is handling it, the AI is paused, it is working hours and the owner answers then,
-  //    or the free trial is over without a subscription (the AI pauses, the owner is told why once a day)
+  //    or the free trial is over without a subscription (the AI pauses, the owner is told why once a week)
+  if (await isBlocked(row)) return; // no service in Russia and Belarus
   const locked = await isLocked(row);
-  if (locked && !(doc.lockNotifiedAt > Date.now() - 864e5)) {
+  if (locked && !(doc.lockNotifiedAt > Date.now() - 7 * 864e5)) { // at most once a week
     await updateDoc(businessId, (d) => { d.lockNotifiedAt = Date.now(); });
     await notifyOwner(row, [T.n_locked]);
   }

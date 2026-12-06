@@ -23,7 +23,7 @@ export function mergeDoc(server, client, deletedItems = []) {
   // keep server-only fields of the business that the client must not change
   // the owner may switch currency and time zone, but only to valid values; the mode follows the sphere
   out.biz.mode = server.biz.mode;
-  out.biz.cur = CURRENCIES.includes(client.biz?.cur) ? client.biz.cur : server.biz.cur;
+  out.biz.cur = CURRENCIES.includes(client.biz?.cur) && (client.biz.cur !== "₽" || server.biz.cur === "₽") ? client.biz.cur : server.biz.cur;
   out.biz.tz = validTz(client.biz?.tz) ? client.biz.tz : server.biz.tz;
   if (client.team !== undefined) out.team = cleanTeam(client.team);
 
