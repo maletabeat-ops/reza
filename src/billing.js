@@ -2,13 +2,14 @@
 // No manual setup in Stripe: the monthly prices are created on first use (looked up by their lookup_key).
 import crypto from "node:crypto";
 import { q, updateDoc } from "./db.js";
-import { PLANS, planFor, TRIAL_DAYS } from "./logic.js";
+import { planFor, pricingFor, TRIAL_DAYS } from "./logic.js";
 
 const KEY = process.env.STRIPE_SECRET_KEY || "";
 const HOOK = process.env.STRIPE_WEBHOOK_SECRET || "";
 const API = (process.env.STRIPE_API_BASE || "https://api.stripe.com") + "/v1";
 export const stripeConfigured = () => !!KEY;
-const LOOKUP = (plan) => `reza_${plan.id}_eur_v1`;
+// zone A keeps the original keys; other zones get their own monthly prices
+const LOOKUP = (plan, zone) => zone === "A" ? `reza_${plan.id}_eur_v1` : `reza_${plan.id}_${zone.toLowerCase()}_eur_v1`;
 const NAMES = { solo: "Reza Solo", team: "Reza Team", salon: "Reza Salon" };
 
 // Stripe takes form-encoded bodies with bracket notation: a[b][0]=c
@@ -32,22 +33,22 @@ async function stripe(method, path, params) {
 }
 
 const priceCache = new Map();
-async function priceFor(plan) {
-  const lk = LOOKUP(plan);
+async function priceFor(plan, zone) {
+  const lk = LOOKUP(plan, zone);
   if (priceCache.has(lk)) return priceCache.get(lk);
   const found = await stripe("GET", "/prices", { lookup_keys: [lk], active: "true", limit: 1 });
   let id = found.data?.[0]?.id;
   if (!id) {
     const p = await stripe("POST", "/prices", {
       currency: "eur", unit_amount: plan.eur * 100, recurring: { interval: "month" }, lookup_key: lk,
-      product_data: { name: NAMES[plan.id] || `Reza ${plan.id}` }, metadata: { plan: plan.id },
+      product_data: { name: (NAMES[plan.id] || `Reza ${plan.id}`) + (zone === "A" ? "" : ` (${zone})`) }, metadata: { plan: plan.id, zone },
     });
     id = p.id;
   }
   priceCache.set(lk, id);
   return id;
 }
-const planOfPrice = (price) => PLANS.find((p) => price?.lookup_key === LOOKUP(p))?.id || price?.metadata?.plan || null;
+const planOfPrice = (price) => (String(price?.lookup_key || "").match(/^reza_(solo|team|salon)_/) || [])[1] || price?.metadata?.plan || null;
 
 async function customerFor(row, user) {
   if (row.doc.billing?.customer) return row.doc.billing.customer;
@@ -58,7 +59,9 @@ async function customerFor(row, user) {
 
 // Pay for the plan that fits the team. The first charge waits until the free month is over.
 export async function checkoutUrl(row, user, publicUrl) {
-  const plan = planFor(row.doc), price = await priceFor(plan), customer = await customerFor(row, user);
+  const zone = pricingFor(row.doc).zone;
+  if (zone === "X") throw Object.assign(new Error("payments are not available in this region"), { code: "region_unavailable" });
+  const plan = planFor(row.doc), price = await priceFor(plan, zone), customer = await customerFor(row, user);
   const trialEnd = Math.floor(((row.doc.trialStart || Date.now()) + TRIAL_DAYS * 864e5) / 1000);
   const s = await stripe("POST", "/checkout/sessions", {
     mode: "subscription", customer, client_reference_id: row.id,
@@ -79,12 +82,12 @@ export async function portalUrl(row, publicUrl) {
 
 // After the team grows or shrinks: move the subscription to the matching plan (prorated).
 export async function syncPlan(row) {
-  const b = row.doc.billing || {}, plan = planFor(row.doc);
-  if (!b.subscription || b.plan === plan.id || !["active", "trialing", "past_due"].includes(b.status)) return false;
+  const b = row.doc.billing || {}, plan = planFor(row.doc), zone = pricingFor(row.doc).zone;
+  if (zone === "X" || !b.subscription || b.price === LOOKUP(plan, zone) || !["active", "trialing", "past_due"].includes(b.status)) return false;
   const sub = await stripe("GET", `/subscriptions/${b.subscription}`);
   const item = sub.items?.data?.[0];
   if (!item) return false;
-  const updated = await stripe("POST", `/subscriptions/${b.subscription}`, { items: [{ id: item.id, price: await priceFor(plan) }], proration_behavior: "create_prorations" });
+  const updated = await stripe("POST", `/subscriptions/${b.subscription}`, { items: [{ id: item.id, price: await priceFor(plan, zone) }], proration_behavior: "create_prorations" });
   await saveSubscription(row.id, updated);
   return true;
 }
@@ -117,7 +120,7 @@ async function saveSubscription(bizId, sub) {
   const periodEnd = sub.current_period_end || item.current_period_end || null; // newer API versions keep it on the item
   const paid = ["active", "trialing"].includes(sub.status);
   await updateDoc(bizId, (d) => {
-    d.billing = { ...(d.billing || {}), customer: sub.customer, subscription: sub.id, status: sub.status, plan: planOfPrice(item.price),
+    d.billing = { ...(d.billing || {}), customer: sub.customer, subscription: sub.id, status: sub.status, plan: planOfPrice(item.price), price: item.price?.lookup_key || null,
       periodEnd: periodEnd ? periodEnd * 1000 : null, cancelAtEnd: !!sub.cancel_at_period_end };
     d.paidUntil = paid && periodEnd ? periodEnd * 1000 + 3 * 864e5 : null; // three days of grace for card retries
   });

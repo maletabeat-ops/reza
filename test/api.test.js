@@ -369,6 +369,18 @@ test("reminders endpoint is protected", async () => {
 test("subscription: pay after the free month, webhook activates it, plan follows the team", async () => {
   let me = await call("/api/me");
   assert.equal(me.json.business.stripeReady, true);
+  assert.equal(me.json.business.payable, false, "Moscow time zone: no payments (sanctions), free pilot");
+  assert.equal((await call("/api/billing/checkout", { method: "POST", body: {} })).status, 403);
+  // regional prices
+  const kz = (await call("/api/public/pricing?tz=Asia/Almaty")).json;
+  assert.equal(kz.zone, "C"); assert.deepEqual(kz.plans.map((p) => p.eur), [9, 24, 49]); assert.equal(kz.plans[0].local.cur, "₸");
+  assert.deepEqual((await call("/api/public/pricing?tz=Europe/Belgrade")).json.plans.map((p) => p.eur), [12, 29, 59]);
+  assert.deepEqual((await call("/api/public/pricing?tz=Europe/Paris")).json.plans.map((p) => p.eur), [19, 49, 99]);
+  // the salon moves to Lyon
+  const dz = (await call("/api/state")).json.doc; dz.biz.tz = "Europe/Paris";
+  await call("/api/state", { method: "PUT", body: { doc: dz, deleted: [] } });
+  me = await call("/api/me");
+  assert.equal(me.json.business.zone, "A"); assert.equal(me.json.business.plan.eur, 19);
   const go = await call("/api/billing/checkout", { method: "POST", body: {} });
   assert.equal(go.status, 200, JSON.stringify(go.json));
   assert.equal(go.json.url, "https://checkout.stripe.test/cs_1");

@@ -1,3 +1,4 @@
+import { CURRENCIES } from "./geo.js";
 // Merge the dashboard's copy of a business document into the server copy.
 // The dashboard owns settings and the status of items/conversations; the server owns
 // incoming messages and items created by clients (Telegram, public page).
@@ -22,7 +23,7 @@ export function mergeDoc(server, client, deletedItems = []) {
   // keep server-only fields of the business that the client must not change
   // the owner may switch currency and time zone, but only to valid values; the mode follows the sphere
   out.biz.mode = server.biz.mode;
-  out.biz.cur = ["₽", "€"].includes(client.biz?.cur) ? client.biz.cur : server.biz.cur;
+  out.biz.cur = CURRENCIES.includes(client.biz?.cur) ? client.biz.cur : server.biz.cur;
   out.biz.tz = validTz(client.biz?.tz) ? client.biz.tz : server.biz.tz;
   if (client.team !== undefined) out.team = cleanTeam(client.team);
 

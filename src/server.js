@@ -8,13 +8,14 @@ import crypto from "node:crypto";
 import { initDb, q, getBusiness, updateDoc, fixRow } from "./db.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
-import { buildSystem, applyDecision, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, PLANS, TRIAL_DAYS } from "./logic.js";
+import { buildSystem, applyDecision, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, TRIAL_DAYS } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
 import { legalPage, pickLang } from "./legal.js";
 import { isAdmin, migrateAdmin, trackView, adminStats } from "./admin.js";
 import { demoReply, demoSalon } from "./demo.js";
+import { CURRENCIES } from "./geo.js";
 import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, validWebhook, handleWebhook as handleStripeWebhook } from "./billing.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram } from "./instagram.js";
 
@@ -51,7 +52,7 @@ function meJson(user, row) {
       plan: { ...planFor(row.doc), staff: activeStaff(row.doc).length, trialEnds: (row.doc.trialStart || Date.now()) + TRIAL_DAYS * 864e5, paid: !!row.doc.paidUntil && row.doc.paidUntil > Date.now(),
         billing: row.doc.billing ? { status: row.doc.billing.status || null, plan: row.doc.billing.plan || null, periodEnd: row.doc.billing.periodEnd || null, cancelAtEnd: !!row.doc.billing.cancelAtEnd, customer: !!row.doc.billing.customer } : null },
       stripeReady: stripeConfigured(),
-      plans: PLANS,
+      plans: pricingFor(row.doc).plans, zone: pricingFor(row.doc).zone, payable: pricingFor(row.doc).payable,
     },
     doc: row.doc,
   };
@@ -83,7 +84,7 @@ app.post("/api/auth/signup", async (c) => {
   // time zone from the owner's device (validated), currency chosen in the form; sensible defaults otherwise
   const tzOk = (tz) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } };
   doc.biz.tz = typeof doc.biz.tz === "string" && tzOk(doc.biz.tz) ? doc.biz.tz : TZ_DEFAULT[locale];
-  doc.biz.cur = ["₽", "€"].includes(doc.biz.cur) ? doc.biz.cur : (locale === "ru" ? "₽" : "€");
+  doc.biz.cur = CURRENCIES.includes(doc.biz.cur) ? doc.biz.cur : (locale === "ru" ? "₽" : "€");
   doc.biz.mode = sphere === "beauty" ? "booking" : "request";
   Object.assign(doc, { items: [], convos: [], alerts: [], activity: [], readAt: 0, trialStart: Date.now(), team: cleanTeam(doc.team) });
   delete doc.paidUntil;
@@ -349,6 +350,9 @@ app.post("/api/waitlist", async (c) => {
   return c.json({ ok: true });
 });
 
+// prices for the visitor's region (the landing page sends the browser time zone)
+app.get("/api/public/pricing", (c) => c.json(pricingFor(String(c.req.query("tz") || ""))));
+
 // ---------- owner statistics ----------
 app.get("/api/admin/stats", auth, async (c) => {
   if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
@@ -369,7 +373,8 @@ app.post("/api/billing/checkout", auth, async (c) => {
   if (!stripeConfigured() || !PUBLIC_URL) return bad(c, "billing_unavailable", 503);
   const row = await getBusiness("id", c.get("biz").id);
   if (["active", "trialing", "past_due"].includes(row.doc.billing?.status)) return bad(c, "already_subscribed", 409);
-  try { return c.json({ url: await checkoutUrl(row, c.get("user"), PUBLIC_URL) }); } catch (err) { return billingErr(c, err); }
+  try { return c.json({ url: await checkoutUrl(row, c.get("user"), PUBLIC_URL) }); }
+  catch (err) { return err.code === "region_unavailable" ? bad(c, "region_unavailable", 403) : billingErr(c, err); }
 });
 app.post("/api/billing/portal", auth, async (c) => {
   if (!stripeConfigured() || !PUBLIC_URL) return bad(c, "billing_unavailable", 503);

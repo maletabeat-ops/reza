@@ -2,6 +2,7 @@
 // local time, free slots, the AI prompt, and applying the AI decision to a business document.
 import crypto from "node:crypto";
 import { tx, fmtDay } from "./i18n.js";
+import { countryOf, zoneOf, PRICES, localHint } from "./geo.js";
 
 export const TZ_DEFAULT = { ru: "Europe/Moscow", fr: "Europe/Paris", de: "Europe/Berlin" };
 const pad = (n) => String(n).padStart(2, "0");
@@ -63,7 +64,14 @@ export const PLANS = [
   { id: "salon", max: 15, eur: 99, rub: 7900 },
 ];
 export const TRIAL_DAYS = 30;
-export const planFor = (doc) => { const n = Math.max(1, activeStaff(doc).length); return PLANS.find((p) => n <= p.max) || PLANS[PLANS.length - 1]; };
+const planBySize = (doc) => { const n = Math.max(1, activeStaff(doc).length); return PLANS.find((p) => n <= p.max) || PLANS[PLANS.length - 1]; };
+// Prices depend on the country of the business (price zones in geo.js)
+export function pricingFor(tzOrDoc) {
+  const tz = typeof tzOrDoc === "string" ? tzOrDoc : tzOrDoc?.biz?.tz;
+  const country = countryOf(tz), zone = zoneOf(country), table = PRICES[zone] || PRICES.A;
+  return { country, zone, payable: zone !== "X", plans: PLANS.map((p) => ({ ...p, eur: table[p.id], local: localHint(country, table[p.id]) })) };
+}
+export const planFor = (doc) => { const base = planBySize(doc); return pricingFor(doc).plans.find((p) => p.id === base.id); };
 export function inHoursNow(doc) {
   const now = localNow(doc.biz.tz || "Europe/Moscow"), h = doc.biz.hours[now.dow];
   return !!h && now.min >= toMin(h[0]) && now.min < toMin(h[1]);

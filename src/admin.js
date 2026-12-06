@@ -2,23 +2,11 @@
 // Page views are anonymous daily counters: no cookies, no IP; the country comes from the visitor's time zone.
 import { q, fixRow } from "./db.js";
 import { activeStaff, planFor } from "./logic.js";
+import { countryOf } from "./geo.js";
+export { countryOf };
 
 export const isAdmin = (email) => (process.env.ADMIN_EMAILS || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean).includes(String(email || "").toLowerCase());
 
-const TZ_COUNTRY = {
-  "Europe/Paris": "FR", "Europe/Monaco": "MC", "Europe/Berlin": "DE", "Europe/Busingen": "DE", "Europe/Moscow": "RU", "Europe/Kaliningrad": "RU", "Europe/Samara": "RU",
-  "Europe/Volgograd": "RU", "Europe/Saratov": "RU", "Europe/Ulyanovsk": "RU", "Europe/Astrakhan": "RU", "Europe/Kirov": "RU", "Asia/Yekaterinburg": "RU", "Asia/Omsk": "RU",
-  "Asia/Novosibirsk": "RU", "Asia/Barnaul": "RU", "Asia/Tomsk": "RU", "Asia/Novokuznetsk": "RU", "Asia/Krasnoyarsk": "RU", "Asia/Irkutsk": "RU", "Asia/Chita": "RU",
-  "Asia/Yakutsk": "RU", "Asia/Vladivostok": "RU", "Asia/Sakhalin": "RU", "Asia/Magadan": "RU", "Asia/Kamchatka": "RU", "Asia/Anadyr": "RU", "Europe/Simferopol": "UA",
-  "Europe/Kyiv": "UA", "Europe/Kiev": "UA", "Europe/Minsk": "BY", "Asia/Almaty": "KZ", "Asia/Qostanay": "KZ", "Asia/Aqtobe": "KZ", "Asia/Tashkent": "UZ", "Asia/Bishkek": "KG",
-  "Asia/Tbilisi": "GE", "Asia/Yerevan": "AM", "Asia/Baku": "AZ", "Europe/Chisinau": "MD", "Europe/London": "GB", "Europe/Dublin": "IE", "Europe/Brussels": "BE",
-  "Europe/Luxembourg": "LU", "Europe/Amsterdam": "NL", "Europe/Zurich": "CH", "Europe/Vienna": "AT", "Europe/Madrid": "ES", "Europe/Lisbon": "PT", "Europe/Rome": "IT",
-  "Europe/Warsaw": "PL", "Europe/Prague": "CZ", "Europe/Budapest": "HU", "Europe/Bucharest": "RO", "Europe/Sofia": "BG", "Europe/Athens": "GR", "Europe/Istanbul": "TR",
-  "Europe/Belgrade": "RS", "Europe/Riga": "LV", "Europe/Vilnius": "LT", "Europe/Tallinn": "EE", "Europe/Helsinki": "FI", "Europe/Stockholm": "SE", "Europe/Oslo": "NO",
-  "Europe/Copenhagen": "DK", "Asia/Dubai": "AE", "Asia/Jerusalem": "IL", "America/New_York": "US", "America/Chicago": "US", "America/Denver": "US", "America/Los_Angeles": "US",
-  "America/Toronto": "CA", "America/Montreal": "CA", "America/Vancouver": "CA", "Indian/Reunion": "FR", "America/Martinique": "FR", "America/Guadeloupe": "FR",
-};
-export const countryOf = (tz) => TZ_COUNTRY[tz] || (typeof tz === "string" && tz.includes("/") ? "?" + tz.split("/")[0].slice(0, 3) : "??");
 
 export async function migrateAdmin() {
   await q(`create table if not exists waitlist (
