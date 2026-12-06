@@ -429,6 +429,20 @@ test("owner statistics: only for the admin, anonymous visit counters", async () 
   cookie = keep;
 });
 
+test("public demo answers without an account and shows the booking it made", async () => {
+  const salon = await call("/api/demo/salon?locale=fr");
+  assert.equal(salon.json.name, "Atelier Inès");
+  const r1 = await call("/api/demo/chat", { method: "POST", body: { locale: "fr", history: [], text: "bonjour" } });
+  assert.equal(r1.status, 200); assert.equal(r1.json.reply, "Hello from test AI");
+  // next Wednesday (the demo salon is open Tuesday–Saturday)
+  const d = new Date(); d.setUTCDate(d.getUTCDate() + ((3 - d.getUTCDay() + 7) % 7 || 7));
+  const date = d.toISOString().slice(0, 10);
+  const r2 = await call("/api/demo/chat", { method: "POST", body: { locale: "fr", history: [{ from: "client", text: "bonjour" }, { from: "bot", text: "Bonjour !" }], text: `BOOK ${date} 11:00 Marie` } });
+  assert.equal(r2.json.effect.type, "booking");
+  assert.equal(r2.json.effect.client, "Marie"); assert.equal(r2.json.effect.time, "11:00");
+  assert.equal((await call("/api/demo/chat", { method: "POST", body: { locale: "fr", text: "" } })).status, 400);
+});
+
 test("legal pages are public and localised", async () => {
   for (const path of ["/privacy", "/terms", "/data-deletion", "/mentions-legales"]) {
     const r = await fetch(BASE + path + "?lang=fr"); assert.equal(r.status, 200);

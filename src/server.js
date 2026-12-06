@@ -14,6 +14,7 @@ import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgC
 import { tx, fmtDay } from "./i18n.js";
 import { legalPage, pickLang } from "./legal.js";
 import { isAdmin, migrateAdmin, trackView, adminStats } from "./admin.js";
+import { demoReply, demoSalon } from "./demo.js";
 import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, validWebhook, handleWebhook as handleStripeWebhook } from "./billing.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram } from "./instagram.js";
 
@@ -320,6 +321,19 @@ app.post("/api/public/masters/:slug/chat", async (c) => {
   finally { if (webQueues.get(key) === tail) webQueues.delete(key); }
   const fresh = await getBusiness("id", row.id);
   return c.json({ sid, replies, msgs: webView(fresh.doc.convos.find((x) => x.id === "web" + sid)) });
+});
+
+// ---------- public demo (no account, nothing stored) ----------
+app.get("/api/demo/salon", (c) => c.json(demoSalon(["fr", "ru", "de"].includes(c.req.query("locale")) ? c.req.query("locale") : "fr")));
+app.post("/api/demo/chat", async (c) => {
+  const ip = (c.req.header("x-forwarded-for") || "").split(",")[0].trim() || "local";
+  if (tooMany("demo:" + ip, 40, 3600e3)) return bad(c, "rate_limited", 429);
+  const b = await c.req.json().catch(() => ({}));
+  const text = String(b.text || "").trim().slice(0, 500);
+  if (!text) return bad(c, "empty");
+  const history = (Array.isArray(b.history) ? b.history : []).slice(-12).filter((m) => m && typeof m.text === "string");
+  try { return c.json(await demoReply(String(b.locale || "fr"), history, text)); }
+  catch (err) { console.error("[demo]", err); return bad(c, "server_error", 500); }
 });
 
 // ---------- owner statistics ----------

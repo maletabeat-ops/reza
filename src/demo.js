@@ -1,0 +1,56 @@
+// Public demo: a fictional salon answers visitors of the landing page. Nothing is stored;
+// the conversation lives in the visitor's browser and is sent back with every message.
+import { buildSystem, applyDecision, toMessages, freeSlots, TZ_DEFAULT } from "./logic.js";
+import { decide, aiConfigured } from "./ai.js";
+import { tx, fmtDay } from "./i18n.js";
+
+const HOURS = { 0: null, 1: null, 2: ["10:00", "19:00"], 3: ["10:00", "19:00"], 4: ["10:00", "19:00"], 5: ["10:00", "19:00"], 6: ["10:00", "17:00"] };
+const SALONS = {
+  fr: { name: "Atelier Inès", owner: "Inès", kind: "prothésiste ongulaire et cils", city: "Lyon", address: "Lyon 6e, rue Vendôme", cur: "€",
+    services: [["Pose gel mains", 45, 75], ["Semi-permanent mains", 32, 45], ["Remplissage gel", 38, 60], ["Extension de cils cil à cil", 65, 120], ["Rehaussement de cils", 50, 60]],
+    policy: "Annulation gratuite jusqu'à 24 h avant. Au-delà de 15 min de retard, la prestation peut être écourtée. Paiement carte ou espèces. Pas de dépose d'une pose faite ailleurs sans rendez-vous de dépose (15 €)." },
+  ru: { name: "Студия Алины", owner: "Алина", kind: "мастер маникюра и ресниц", city: "Казань", address: "Казань, ул. Баумана", cur: "₽",
+    services: [["Маникюр с покрытием гель-лак", 2200, 90], ["Наращивание ногтей", 3200, 150], ["Коррекция наращивания", 2600, 120], ["Наращивание ресниц 2D", 2800, 120], ["Ламинирование ресниц", 2000, 60]],
+    policy: "Бесплатная отмена или перенос не позднее чем за 24 часа. При опоздании больше 15 минут процедуру могут сократить. Оплата картой, переводом или наличными." },
+  de: { name: "Studio Lena", owner: "Lena", kind: "Nageldesignerin und Wimpernstylistin", city: "Berlin", address: "Berlin-Mitte, Torstraße", cur: "€",
+    services: [["Gel-Modellage Hände", 55, 90], ["Shellac Hände", 38, 45], ["Gel-Auffüllen", 45, 75], ["Wimpernverlängerung 1:1", 85, 120], ["Wimpernlifting", 60, 60]],
+    policy: "Kostenlose Stornierung bis 24 Std. vorher. Bei mehr als 15 Min. Verspätung kann die Behandlung gekürzt werden. Zahlung bar oder mit Karte." },
+};
+
+function demoDoc(locale) {
+  const s = SALONS[locale] || SALONS.fr;
+  return {
+    biz: { name: s.name, owner: s.owner, kind: s.kind, city: s.city, address: s.address, policy: s.policy, cur: s.cur, tz: TZ_DEFAULT[locale] || "Europe/Paris", mode: "booking",
+      hours: HOURS, services: s.services.map(([name, price, duration]) => ({ name, price, duration })) },
+    team: { kind: "solo", staff: [] }, mode: "auto", paused: false, tone: "warm", guard: { offtopic: true, pause: true },
+    items: [], convos: [], alerts: [], activity: [], readAt: 0,
+  };
+}
+export const demoSalon = (locale) => { const d = demoDoc(locale); return { name: d.biz.name, city: d.biz.city, cur: d.biz.cur, services: d.biz.services, hours: d.biz.hours }; };
+
+// Without an AI key (or if the AI fails) the demo still answers from the price list and the free times.
+function fallback(doc, locale, text) {
+  const T = tx(locale), cur = doc.biz.cur;
+  const prices = doc.biz.services.map((s) => `• ${s.name} — ${s.price} ${cur}`).join("\n");
+  const free = freeSlots(doc, 7).slice(0, 3).map((x) => `${fmtDay(x.date, locale)} ${x.time}`).join(", ");
+  return { reply: T.basic(doc.biz.name, prices, free, ""), action: "none", effect: null };
+}
+
+export async function demoReply(locale, history, text) {
+  locale = SALONS[locale] ? locale : "fr";
+  const doc = demoDoc(locale);
+  const msgs = [...history, { from: "client", text }].slice(-12).map((m) => ({ from: m.from === "client" ? "client" : "bot", text: String(m.text || "").slice(0, 500) }));
+  // bookings made earlier in this demo conversation keep their slots taken
+  const convo = { id: "demo", name: locale === "ru" ? "Гость" : locale === "de" ? "Gast" : "Visiteur", ch: "IG", status: "ai", human: false, msgs };
+  if (!aiConfigured() && process.env.REZA_FAKE_AI !== "1") return fallback(doc, locale, text);
+  const decision = await decide(buildSystem(doc, { locale, channel: "Instagram Direct" }), toMessages(msgs));
+  if (decision.failed) return fallback(doc, locale, text);
+  doc.convos.push(convo);
+  const out = applyDecision(doc, convo, decision, { locale, source: "IG" });
+  const item = doc.items[0];
+  const effect = out.ignored ? { type: "ignored" }
+    : decision.action === "handoff" ? { type: "handoff" }
+    : item && item.kind === "booking" ? { type: "booking", client: item.client, service: item.service, price: item.price, date: item.date, day: fmtDay(item.date, locale), time: item.time }
+    : decision.action === "cancel" ? { type: "cancel" } : null;
+  return { reply: out.reply, action: decision.action, effect };
+}
