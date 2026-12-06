@@ -43,3 +43,5 @@ services:
         sync: false
       - key: ADMIN_EMAILS
         sync: false
+      - key: CATALOG_MIN
+        sync: false

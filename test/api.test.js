@@ -443,6 +443,14 @@ test("public demo answers without an account and shows the booking it made", asy
   assert.equal((await call("/api/demo/chat", { method: "POST", body: { locale: "fr", text: "" } })).status, 400);
 });
 
+test("waiting list and the catalogue threshold", async () => {
+  assert.equal((await call("/api/waitlist", { method: "POST", body: { email: "plombier@test.fr", sector: "artisan", city: "Lyon", locale: "fr" } })).status, 200);
+  assert.equal((await call("/api/waitlist", { method: "POST", body: { email: "nope", sector: "artisan" } })).status, 400);
+  assert.equal((await call("/api/waitlist", { method: "POST", body: { email: "a@b.fr", sector: "hacker" } })).status, 400);
+  const list = await call("/api/public/masters");
+  assert.equal(list.json.soon, true, "fewer than 10 real masters: the catalogue says it opens soon");
+});
+
 test("legal pages are public and localised", async () => {
   for (const path of ["/privacy", "/terms", "/data-deletion", "/mentions-legales"]) {
     const r = await fetch(BASE + path + "?lang=fr"); assert.equal(r.status, 200);

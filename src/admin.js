@@ -21,6 +21,9 @@ const TZ_COUNTRY = {
 export const countryOf = (tz) => TZ_COUNTRY[tz] || (typeof tz === "string" && tz.includes("/") ? "?" + tz.split("/")[0].slice(0, 3) : "??");
 
 export async function migrateAdmin() {
+  await q(`create table if not exists waitlist (
+    email text not null, sector text not null, city text, locale text, created_at timestamptz not null default now(),
+    primary key (email, sector))`);
   await q(`create table if not exists page_views (
     day date not null, path text not null, country text not null, ref text not null, n integer not null default 0,
     primary key (day, path, country, ref))`);
@@ -58,7 +61,9 @@ export async function adminStats() {
   const views = await q(`select day::text as day, path, country, ref, n from page_views where day > current_date - 30`);
   const sum = (list, key) => Object.entries(list.reduce((m, v) => { m[key(v)] = (m[key(v)] || 0) + Number(v.n); return m; }, {})).sort((a, b) => b[1] - a[1]);
   const viewDays = []; for (let i = 29; i >= 0; i--) { const day = new Date(now - i * DAY).toISOString().slice(0, 10); viewDays.push([day, views.filter((v) => v.day === day).reduce((a, v) => a + Number(v.n), 0)]); }
+  const wait = await q(`select sector, count(*)::int as n from waitlist group by sector order by n desc`);
   return {
+    waitlist: wait.map((w) => [w.sector, w.n]),
     totals: {
       businesses: biz.length, active7: biz.filter((b) => b.last && now - b.last < 7 * DAY).length,
       msgs7: biz.reduce((a, b) => a + b.msgs7, 0), msgs: biz.reduce((a, b) => a + b.msgs, 0), bookings: biz.reduce((a, b) => a + b.bookings, 0),

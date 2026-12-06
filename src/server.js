@@ -215,7 +215,8 @@ const publicMaster = (row) => {
 };
 app.get("/api/public/masters", async (c) => {
   const rows = await q(`select * from businesses where published = true and sphere in ('beauty','artisan') order by updated_at desc limit 200`);
-  return c.json({ masters: rows.map(fixRow).map(publicMaster) });
+  const masters = rows.map(fixRow).map(publicMaster);
+  return c.json({ masters, soon: masters.length < Number(process.env.CATALOG_MIN || 10) });
 });
 app.get("/api/public/masters/:slug", async (c) => {
   const row = await getBusiness("slug", c.req.param("slug"));
@@ -334,6 +335,18 @@ app.post("/api/demo/chat", async (c) => {
   const history = (Array.isArray(b.history) ? b.history : []).slice(-12).filter((m) => m && typeof m.text === "string");
   try { return c.json(await demoReply(String(b.locale || "fr"), history, text)); }
   catch (err) { console.error("[demo]", err); return bad(c, "server_error", 500); }
+});
+
+// ---------- waiting list (other sectors, clients waiting for the catalogue) ----------
+app.post("/api/waitlist", async (c) => {
+  const ip = (c.req.header("x-forwarded-for") || "").split(",")[0].trim() || "local";
+  if (tooMany("wait:" + ip, 10, 3600e3)) return bad(c, "rate_limited", 429);
+  const b = await c.req.json().catch(() => ({}));
+  const email = String(b.email || "").trim().toLowerCase().slice(0, 120), sector = String(b.sector || "");
+  if (!/^\S+@\S+\.\S+$/.test(email) || !["artisan", "concierge", "property", "client"].includes(sector)) return bad(c, "invalid");
+  await q(`insert into waitlist (email, sector, city, locale) values ($1,$2,$3,$4) on conflict (email, sector) do update set city = excluded.city`,
+    [email, sector, String(b.city || "").trim().slice(0, 60) || null, ["ru", "fr", "de"].includes(b.locale) ? b.locale : null]);
+  return c.json({ ok: true });
 });
 
 // ---------- owner statistics ----------
