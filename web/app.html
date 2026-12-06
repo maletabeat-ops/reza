@@ -1392,7 +1392,7 @@ function inHoursNow(){ const h = S().biz.hours[new Date().getDay()]; if(!h) retu
 /* =====================================================================
    Router
    ===================================================================== */
-const ROUTES = ["dashboard","inbox","clients","requests","ai","team","integrations","analytics","profile","settings"];
+const ROUTES = ["dashboard","inbox","clients","requests","ai","team","integrations","analytics","profile","settings","admin"];
 const ALIAS = {home:"site", chat:"inbox", pro:"dashboard"};
 let route = "dashboard";
 const ui = {cv:"all", csort:"rating", cq:"", mp:null, modal:null, convo:"test", filter:"all", q:"", pane:"list", info:false, writeAs:"client", day:null, urg:"all", clientsQ:"", authMode:"login", notifOpen:false, cmd:false, sheet:false, connecting:{}};
@@ -1413,6 +1413,7 @@ function navItems(){
     {r:"integrations", i:"plug", l:t("n_int")},
     {g:"g_account"},
     {r: (SRV && SRV.on && SRV.me) ? "m-"+SRV.me.slug : CAT_V.includes(vk) ? `m-${vk}-0` : "find", i:"globe", l:t("c_my_page")},
+    ...((SRV && SRV.on && store.user && store.user.admin) ? [{r:"admin", i:"chart", l:AT("nav")}] : []),
     {r:"profile", i:"user", l:t("n_profile")},
     {r:"settings", i:"gear", l:t("n_settings")}
   ];
@@ -1483,7 +1484,7 @@ function renderShell(){
   ${ui.cmd ? cmdkHTML() : ""}
   ${ui.sheet ? sheetHTML() : ""}
   ${ui.modal==="mail" ? mailHTML() : ""}`;
-  const page = {dashboard:pageDashboard, inbox:pageInbox, clients:pageClients, requests:pageRequests, ai:pageAI, team:pageTeam, integrations:pageIntegrations, analytics:pageAnalytics, profile:pageProfile, settings:pageSettings}[route];
+  const page = {dashboard:pageDashboard, inbox:pageInbox, clients:pageClients, requests:pageRequests, ai:pageAI, team:pageTeam, admin:pageAdmin, integrations:pageIntegrations, analytics:pageAnalytics, profile:pageProfile, settings:pageSettings}[route];
   $("#content").innerHTML = page();
   stagger();
   afterRender();
@@ -3271,6 +3272,56 @@ async function billGo(path){
   catch(e){ toast(t("pl_err"), "info"); }
 }
 Object.assign(ACT, { billPay(){ billGo("/api/billing/checkout"); }, billPortal(){ billGo("/api/billing/portal"); }, billSync(){ billGo("/api/billing/sync"); } });
+
+
+/* =====================================================================
+   Owner statistics (only for ADMIN_EMAILS) + anonymous visit counter
+   ===================================================================== */
+const ADM_T = {
+  ru:{nav:"Статистика Reza",unk:"Не определена",t:"Статистика Reza",sub:"Кто пользуется приложением, откуда и как активно. Видно только вам.",biz:"Мастеров и салонов",act:"Активны за 7 дней",m7:"Сообщений за 7 дней",bk:"Записей всего",pay:"С подпиской",views:"Посетителей сайта за 30 дней",sign:"Регистрации за 30 дней",vis:"Посещения сайта за 30 дней",country:"Страны мастеров",city:"Города",sphere:"Сферы",plan:"Тарифы",vc:"Посетители по странам",vp:"Какие страницы смотрят",vr:"Откуда приходят",list:"Все мастера",c_name:"Название",c_where:"Где",c_msgs:"Сообщения (7 дн.)",c_bk:"Записи",c_ch:"Каналы",c_last:"Активность",c_since:"С нами",none:"Пока нет данных",load:"Загружаю…",err:"Не удалось загрузить статистику",sp:{beauty:"Красота",artisan:"Ремонт",concierge:"Консьерж",property:"Жильё"},pages:{site:"Главная",find:"Каталог",master:"Страница мастера",login:"Вход",signup:"Регистрация",app:"Кабинет",demo:"Демо",wait:"Лист ожидания",other:"Другое"},refs:{direct:"Напрямую",other:"Другие сайты"}},
+  fr:{nav:"Stats Reza",unk:"Inconnu",t:"Statistiques Reza",sub:"Qui utilise l'application, d'où et à quel point. Visible uniquement par vous.",biz:"Pros et salons",act:"Actifs sur 7 jours",m7:"Messages sur 7 jours",bk:"Rendez-vous au total",pay:"Abonnés",views:"Visiteurs du site sur 30 jours",sign:"Inscriptions sur 30 jours",vis:"Visites du site sur 30 jours",country:"Pays des pros",city:"Villes",sphere:"Secteurs",plan:"Formules",vc:"Visiteurs par pays",vp:"Pages vues",vr:"D'où ils viennent",list:"Tous les pros",c_name:"Nom",c_where:"Où",c_msgs:"Messages (7 j)",c_bk:"RDV",c_ch:"Canaux",c_last:"Activité",c_since:"Depuis",none:"Pas encore de données",load:"Chargement…",err:"Impossible de charger les statistiques",sp:{beauty:"Beauté",artisan:"Artisans",concierge:"Conciergerie",property:"Gestion"},pages:{site:"Accueil",find:"Catalogue",master:"Page d'un pro",login:"Connexion",signup:"Inscription",app:"Espace pro",demo:"Démo",wait:"Liste d'attente",other:"Autre"},refs:{direct:"Accès direct",other:"Autres sites"}},
+  de:{nav:"Reza-Statistik",unk:"Unbekannt",t:"Reza-Statistik",sub:"Wer die App nutzt, woher und wie aktiv. Nur für Sie sichtbar.",biz:"Profis und Salons",act:"Aktiv in 7 Tagen",m7:"Nachrichten in 7 Tagen",bk:"Termine gesamt",pay:"Mit Abo",views:"Website-Besucher in 30 Tagen",sign:"Registrierungen in 30 Tagen",vis:"Website-Besuche in 30 Tagen",country:"Länder der Profis",city:"Städte",sphere:"Branchen",plan:"Tarife",vc:"Besucher nach Land",vp:"Aufgerufene Seiten",vr:"Woher sie kommen",list:"Alle Profis",c_name:"Name",c_where:"Wo",c_msgs:"Nachrichten (7 T.)",c_bk:"Termine",c_ch:"Kanäle",c_last:"Aktivität",c_since:"Seit",none:"Noch keine Daten",load:"Wird geladen…",err:"Statistik konnte nicht geladen werden",sp:{beauty:"Beauty",artisan:"Handwerk",concierge:"Concierge",property:"Verwaltung"},pages:{site:"Startseite",find:"Katalog",master:"Profi-Seite",login:"Anmeldung",signup:"Registrierung",app:"Profibereich",demo:"Demo",wait:"Warteliste",other:"Andere"},refs:{direct:"Direkt",other:"Andere Websites"}},
+};
+const AT = (k) => (ADM_T[lang] || ADM_T.ru)[k];
+const flag = (cc) => /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)) + " " + cc : AT("unk");
+const ADM = {data:null, loading:false, err:false};
+function pageAdmin(){
+  if(!SRV.on || !store.user || !store.user.admin) return `<div class="page">${pageHead(AT("t"), AT("err"))}</div>`;
+  if(!ADM.data && !ADM.loading){ ADM.loading = true; api("/api/admin/stats").then(j => { ADM.data = j; ADM.err = false; }).catch(() => { ADM.err = true; }).finally(() => { ADM.loading = false; if(route === "admin") render(); }); }
+  if(!ADM.data) return `<div class="page">${pageHead(AT("t"), AT("sub"))}<p class="muted">${ADM.err ? AT("err") : AT("load")}</p></div>`;
+  const d = ADM.data, T = d.totals, dd = (iso) => iso.slice(8,10) + "." + iso.slice(5,7);
+  const tile = (n, l) => `<div class="card card-pad" style="display:grid;gap:4px"><b class="num" style="font-size:28px">${nf(n)}</b><span class="muted" style="font-size:13px">${esc(l)}</span></div>`;
+  const list = (title, rows, map = (x) => x) => `<section class="card card-pad"><div class="card-h"><h3>${esc(title)}</h3></div>${rows.length ? hbars(rows.slice(0,10).map(([k,v]) => [map(k), v])) : `<p class="muted">${AT("none")}</p>`}</section>`;
+  const chart = (title, rows) => `<section class="card card-pad"><div class="card-h"><h3>${esc(title)}</h3></div><div class="chart">${barChart(rows.map(r => r[1]), rows.map(r => dd(r[0])))}</div></section>`;
+  const ch = (c) => [c.tg && "TG", c.tgBiz && "TG Biz", c.ig && "IG", c.web && "WEB"].filter(Boolean).map(x => `<span class="ch">${x}</span>`).join(" ") || "—";
+  return `<div class="page">${pageHead(AT("t"), AT("sub"), `<button class="btn btn-sm" data-act="admReload">${ic("refresh","sm")}</button>`)}
+    <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${tile(T.businesses, AT("biz"))}${tile(T.active7, AT("act"))}${tile(T.msgs7, AT("m7"))}${tile(T.bookings, AT("bk"))}${tile(T.paying, AT("pay"))}${tile(T.views30, AT("views"))}</div>
+    <div class="two">${chart(AT("sign"), d.signups)}${chart(AT("vis"), d.viewDays)}</div>
+    <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+      ${list(AT("country"), d.byCountry, flag)}${list(AT("city"), d.byCity)}${list(AT("sphere"), d.bySphere, (k) => AT("sp")[k] || k)}${list(AT("plan"), d.byPlan, (k) => t("pl_names")[k] || k)}
+      ${list(AT("vc"), d.viewsByCountry, flag)}${list(AT("vp"), d.viewsByPath, (k) => AT("pages")[k] || k)}${list(AT("vr"), d.viewsByRef, (k) => AT("refs")[k] || k)}
+    </div>
+    <section class="card"><div class="card-pad" style="padding-bottom:0"><div class="card-h"><h3>${AT("list")}</h3><span class="pill line">${d.businesses.length}</span></div></div>
+      <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>${AT("c_name")}</th><th>${AT("c_where")}</th><th class="r">${AT("c_msgs")}</th><th class="r">${AT("c_bk")}</th><th>${AT("c_ch")}</th><th>${AT("c_last")}</th><th>${AT("c_since")}</th></tr></thead><tbody>
+      ${d.businesses.map(b => `<tr><td><b>${b.published ? `<a href="#m-${esc(b.slug)}" style="color:inherit">${esc(b.name)}</a>` : esc(b.name)}</b><br><small class="muted">${esc(AT("sp")[b.sphere] || b.sphere)} · ${esc(t("pl_names")[b.plan] || b.plan)}${b.staff > 1 ? " · " + b.staff : ""}${b.billing ? " · " + esc(b.billing) : ""}</small></td>
+        <td>${esc(b.city || "—")}<br><small class="muted">${flag(b.country)} · ${b.locale.toUpperCase()}</small></td><td class="r num">${nf(b.msgs7)} <small class="muted">/ ${nf(b.msgs)}</small></td><td class="r num">${nf(b.bookings)}</td><td>${ch(b.channels)}</td><td class="num">${b.last ? ago(b.last) : "—"}</td><td class="num">${new Intl.DateTimeFormat(loc(),{day:"numeric",month:"short"}).format(new Date(b.created))}</td></tr>`).join("")}
+      </tbody></table></div></section></div>`;
+}
+ACT.admReload = function(){ ADM.data = null; render(); };
+/* one anonymous counter per page type and visit; nothing is stored in the browser */
+const TRACKED = new Set();
+function trackPage(kind){
+  if(!SRV.on || TRACKED.has(kind)) return; TRACKED.add(kind);
+  let tz = ""; try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; }catch(e){}
+  const body = JSON.stringify({path: kind, tz, ref: document.referrer || ""});
+  try{ if(!(navigator.sendBeacon && navigator.sendBeacon("/api/track", new Blob([body], {type:"application/json"})))) fetch("/api/track", {method:"POST", headers:{"content-type":"application/json"}, body, keepalive:true}).catch(() => {}); }catch(e){}
+}
+const _renderForTrack = render;
+render = function(){
+  _renderForTrack();
+  const r = (location.hash || "").slice(1);
+  trackPage(!store.user && (r === "" || r === "site") ? "site" : r === "site" ? "site" : r === "find" ? "find" : /^m-/.test(r) ? "master" : r === "login" ? (ui.authMode === "signup" ? "signup" : "login") : store.user ? "app" : "other");
+};
 
 /* =====================================================================
    Boot

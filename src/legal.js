@@ -2,7 +2,7 @@
 // Served at /privacy, /terms and /data-deletion, in English, French, Russian and German (?lang=xx).
 const CONTACT = () => process.env.CONTACT_EMAIL || "";
 const OPERATOR = () => process.env.LEGAL_NAME || "Reza";
-const UPDATED = "2026-11-25";
+const UPDATED = "2026-12-06";
 const SIRET = () => process.env.LEGAL_SIRET || "";
 const ADDRESS = () => process.env.LEGAL_ADDRESS || "";
 
@@ -22,6 +22,7 @@ const T = {
           "Bookings and requests created from those conversations (name, service, date, time, details, phone number if the client gives one).",
           "Instagram: when an owner connects an Instagram professional account, we store its account ID, username and an access token (encrypted at rest). We only receive Direct messages of that account. We never receive or store the Instagram password.",
           "Technical logs needed to run and secure the service (kept for a short time).",
+          "Anonymous visit statistics: which page type was opened, the country derived from the browser time zone and the referring site, counted per day. No cookies, no IP address, no profile.",
         ]],
         ["Why we process it", [
           "To provide the service the business owner subscribed to: answering clients, booking, reminders and notifications (performance of a contract).",
@@ -78,6 +79,7 @@ const T = {
           "Rendez-vous et demandes issus de ces conversations (nom, prestation, date, heure, détails, téléphone si le client le donne).",
           "Instagram : quand un professionnel connecte un compte Instagram professionnel, nous conservons son identifiant, son nom d'utilisateur et un jeton d'accès (chiffré). Nous recevons uniquement les messages Direct de ce compte. Nous ne recevons ni ne conservons jamais le mot de passe Instagram.",
           "Journaux techniques nécessaires au fonctionnement et à la sécurité (conservés peu de temps).",
+          "Statistiques de visite anonymes : type de page ouverte, pays déduit du fuseau horaire du navigateur et site d'origine, comptés par jour. Sans cookie, sans adresse IP, sans profil.",
         ]],
         ["Finalités", [
           "Fournir le service souscrit par le professionnel : réponses aux clients, réservations, rappels et notifications (exécution du contrat).",
@@ -134,6 +136,7 @@ const T = {
           "Записи и заявки из этих переписок (имя, услуга, дата, время, детали, телефон, если клиент его указал).",
           "Instagram: при подключении профессионального аккаунта мы храним его ID, имя пользователя и токен доступа (в зашифрованном виде). Мы получаем только сообщения Direct этого аккаунта. Пароль от Instagram мы никогда не получаем и не храним.",
           "Технические журналы, нужные для работы и защиты сервиса (хранятся недолго).",
+          "Анонимная статистика посещений: какой тип страницы открыт, страна по часовому поясу браузера и сайт, с которого пришёл посетитель, — счётчики по дням. Без cookie, без IP-адреса, без профиля.",
         ]],
         ["Зачем", [
           "Чтобы оказывать услугу, на которую подписан владелец: ответы клиентам, запись, напоминания и уведомления (исполнение договора).",
@@ -190,6 +193,7 @@ const T = {
           "Termine und Aufträge aus diesen Gesprächen (Name, Leistung, Datum, Uhrzeit, Details, Telefonnummer, falls angegeben).",
           "Instagram: Beim Verbinden eines professionellen Kontos speichern wir dessen ID, Benutzernamen und ein Zugriffstoken (verschlüsselt). Wir erhalten nur die Direct-Nachrichten dieses Kontos. Das Instagram-Passwort erhalten und speichern wir nie.",
           "Technische Protokolle für Betrieb und Sicherheit (kurz aufbewahrt).",
+          "Anonyme Besuchsstatistik: Seitentyp, Land aus der Zeitzone des Browsers und verweisende Website, täglich gezählt. Keine Cookies, keine IP-Adresse, kein Profil.",
         ]],
         ["Zwecke", [
           "Erbringung des vom Inhaber abonnierten Dienstes: Kundenantworten, Buchungen, Erinnerungen, Benachrichtigungen (Vertragserfüllung).",

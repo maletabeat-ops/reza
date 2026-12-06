@@ -82,13 +82,13 @@ before(async () => {
   if (process.env.TEST_DATABASE_URL) { // start from empty tables on a real Postgres
     const { default: postgres } = await import("postgres");
     const sql = postgres(process.env.TEST_DATABASE_URL, { onnotice: () => {} });
-    await sql.unsafe("drop table if exists ig_accounts, tg_business, tg_chats, businesses, users cascade"); await sql.end();
+    await sql.unsafe("drop table if exists page_views, ig_accounts, tg_business, tg_chats, businesses, users cascade"); await sql.end();
   }
   await new Promise((r) => igMock.listen(IG_PORT, r));
   await new Promise((r) => stMock.listen(ST_PORT, r));
   proc = spawn("node", ["src/server.js"], { env: { ...process.env, PORT: String(PORT), PGLITE_DIR: DB, REZA_FAKE_AI: "1", CRON_SECRET: "k", DATABASE_URL: process.env.TEST_DATABASE_URL || "", PGSSL: "disable", TELEGRAM_BOT_TOKEN: "", PUBLIC_URL: BASE,
     INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", IG_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
-    STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: ST_HOOK, STRIPE_API_BASE: `http://localhost:${ST_PORT}` }, stdio: "inherit" });
+    ADMIN_EMAILS: "boss@test.dev", STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: ST_HOOK, STRIPE_API_BASE: `http://localhost:${ST_PORT}` }, stdio: "inherit" });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + "/api/health")).ok) return; } catch {} await wait(250); }
   throw new Error("server did not start");
 });
@@ -405,6 +405,28 @@ test("account deletion needs the password and removes the business", async () =>
   assert.ok(stCalls.some((c) => c.method === "DELETE" && c.path === "/v1/subscriptions/sub_1"), "card payments stop with the account");
   const list = await call("/api/public/masters");
   assert.ok(!list.json.masters.some((m) => m.slug === slug));
+});
+
+test("owner statistics: only for the admin, anonymous visit counters", async () => {
+  assert.equal((await call("/api/admin/stats")).status, 401, "needs a session");
+  const keep = cookie; cookie = "";
+  await call("/api/auth/signup", { method: "POST", body: { name: "Boss", email: "boss@test.dev", password: "secret1", sphere: "beauty", locale: "ru", doc } });
+  assert.equal((await call("/api/me")).json.user.admin, true);
+  for (const tz of ["Europe/Paris", "Europe/Paris", "Europe/Moscow"]) await call("/api/track", { method: "POST", body: { path: "site", tz, ref: "https://l.instagram.com/x" } });
+  await call("/api/track", { method: "POST", body: { path: "../etc", tz: "Mars/Base" } });
+  const st = await call("/api/admin/stats");
+  assert.equal(st.status, 200);
+  assert.ok(st.json.totals.businesses >= 1);
+  assert.deepEqual(st.json.viewsByCountry.find(([k]) => k === "FR"), ["FR", 2]);
+  assert.ok(st.json.viewsByRef.some(([k]) => k === "instagram.com"));
+  assert.ok(st.json.viewsByPath.some(([k]) => k === "other"), "unknown paths are not stored as given");
+  assert.ok(st.json.businesses.some((b) => b.country === "RU" || b.country === "FR" || b.country === "?Eur"));
+  cookie = "";
+  await call("/api/auth/login", { method: "POST", body: { email: "anna@test.dev", password: "secret1" } });
+  // anna's account is deleted earlier in this file; a fresh non-admin account must get 403
+  await call("/api/auth/signup", { method: "POST", body: { name: "Ann", email: "plain@test.dev", password: "secret1", sphere: "beauty", locale: "fr", doc } });
+  assert.equal((await call("/api/admin/stats")).status, 403);
+  cookie = keep;
 });
 
 test("legal pages are public and localised", async () => {

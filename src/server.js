@@ -13,6 +13,7 @@ import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
 import { legalPage, pickLang } from "./legal.js";
+import { isAdmin, migrateAdmin, trackView, adminStats } from "./admin.js";
 import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, validWebhook, handleWebhook as handleStripeWebhook } from "./billing.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram } from "./instagram.js";
 
@@ -41,7 +42,7 @@ const auth = async (c, next) => {
 };
 function meJson(user, row) {
   return {
-    user, ver: row.ver,
+    user: { ...user, admin: isAdmin(user.email) }, ver: row.ver,
     business: {
       slug: row.slug, sphere: row.sphere, locale: row.locale, published: row.published,
       tgLinked: !!row.tg_owner_chat, tgCode: row.tg_code, botUsername: getBotUsername(),
@@ -321,6 +322,20 @@ app.post("/api/public/masters/:slug/chat", async (c) => {
   return c.json({ sid, replies, msgs: webView(fresh.doc.convos.find((x) => x.id === "web" + sid)) });
 });
 
+// ---------- owner statistics ----------
+app.get("/api/admin/stats", auth, async (c) => {
+  if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
+  return c.json(await adminStats());
+});
+// anonymous visit counters (no cookies, no IP stored)
+app.post("/api/track", async (c) => {
+  const ip = (c.req.header("x-forwarded-for") || "").split(",")[0].trim() || "local";
+  if (tooMany("track:" + ip, 120, 3600e3)) return c.body(null, 204);
+  const b = await c.req.json().catch(() => ({}));
+  await trackView({ path: String(b.path || ""), tz: String(b.tz || ""), ref: String(b.ref || "") }).catch(() => {});
+  return c.body(null, 204);
+});
+
 // ---------- subscription (Stripe) ----------
 const billingErr = (c, err) => { console.error("[stripe]", err.message); return bad(c, "billing_failed", 502); };
 app.post("/api/billing/checkout", auth, async (c) => {
@@ -429,6 +444,7 @@ export { app };
 if (process.env.REZA_NO_LISTEN !== "1") {
   await initDb();
   await migrateInstagram();
+  await migrateAdmin();
   const port = Number(process.env.PORT || 3000);
   serve({ fetch: app.fetch, port }, () => console.log(`Reza is running on http://localhost:${port}`));
   setInterval(() => runReminders().catch((e) => console.error("[reminders]", e)), 30 * 60e3).unref();
