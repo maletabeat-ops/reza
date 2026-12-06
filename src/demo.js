@@ -15,6 +15,9 @@ const SALONS = {
   de: { name: "Studio Lena", owner: "Lena", kind: "Nageldesignerin und Wimpernstylistin", city: "Berlin", address: "Berlin-Mitte, Torstraße", cur: "€",
     services: [["Gel-Modellage Hände", 55, 90], ["Shellac Hände", 38, 45], ["Gel-Auffüllen", 45, 75], ["Wimpernverlängerung 1:1", 85, 120], ["Wimpernlifting", 60, 60]],
     policy: "Kostenlose Stornierung bis 24 Std. vorher. Bei mehr als 15 Min. Verspätung kann die Behandlung gekürzt werden. Zahlung bar oder mit Karte." },
+  en: { name: "Studio Mia", owner: "Mia", kind: "nail and lash technician", city: "Dublin", address: "Dublin 2, Camden Street", cur: "€",
+    services: [["Gel nail set", 45, 75], ["Gel polish manicure", 32, 45], ["Gel refill", 38, 60], ["Classic lash extensions", 70, 120], ["Lash lift", 55, 60]],
+    policy: "Free cancellation up to 24 h before. If you're more than 15 min late, the treatment may be shortened. Card or cash." },
 };
 
 function demoDoc(locale) {
@@ -41,7 +44,7 @@ export async function demoReply(locale, history, text) {
   const doc = demoDoc(locale);
   const msgs = [...history, { from: "client", text }].slice(-12).map((m) => ({ from: m.from === "client" ? "client" : "bot", text: String(m.text || "").slice(0, 500) }));
   // bookings made earlier in this demo conversation keep their slots taken
-  const convo = { id: "demo", name: locale === "ru" ? "Гость" : locale === "de" ? "Gast" : "Visiteur", ch: "IG", status: "ai", human: false, msgs };
+  const convo = { id: "demo", name: { ru: "Гость", de: "Gast", en: "Guest" }[locale] || "Visiteur", ch: "IG", status: "ai", human: false, msgs };
   if (!aiConfigured() && process.env.REZA_FAKE_AI !== "1") return fallback(doc, locale, text);
   const decision = await decide(buildSystem(doc, { locale, channel: "Instagram Direct" }), toMessages(msgs));
   if (decision.failed) return fallback(doc, locale, text);

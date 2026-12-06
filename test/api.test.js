@@ -97,6 +97,20 @@ before(async () => {
 });
 after(() => { proc?.kill(); igMock.close(); stMock.close(); });
 
+test("English sign-up, and the business language follows the interface", async () => {
+  const keep = cookie; cookie = "";
+  const r = await call("/api/auth/signup", { method: "POST", body: { name: "Kate", email: "kate@test.ie", password: "secret1", sphere: "beauty", locale: "en", doc: { ...doc, biz: { ...doc.biz, tz: "Europe/Dublin" } } } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal((await call("/api/me")).json.business.locale, "en");
+  assert.equal((await call("/api/profile", { method: "PUT", body: { locale: "fr" } })).status, 200);
+  assert.equal((await call("/api/me")).json.business.locale, "fr");
+  await call("/api/profile", { method: "PUT", body: { locale: "xx" } });
+  assert.equal((await call("/api/me")).json.business.locale, "fr", "unknown languages are ignored");
+  const demo = (await call("/api/demo/salon?locale=en")).json;
+  assert.equal(demo.name, "Studio Mia");
+  cookie = keep;
+});
+
 test("health", async () => {
   const r = await call("/api/health");
   assert.equal(r.status, 200); assert.equal(r.json.ok, true);
@@ -451,6 +465,10 @@ test("referral: the invited master gets 4 weeks, the inviter +3 weeks when she s
   // the reward is given once
   await stHook({ type: "customer.subscription.updated", data: { object: sub } });
   assert.equal((await call("/api/referral")).json.months, 1);
+  // she cancels: she no longer counts as paying (tiers follow friends who pay now), the earned month stays
+  await stHook({ type: "customer.subscription.deleted", data: { object: { ...sub, status: "canceled" } } });
+  const gone = (await call("/api/referral")).json;
+  assert.equal(gone.paying, 0); assert.equal(gone.months, 1); assert.equal(gone.discount, 0);
   // a forged code does nothing
   cookie = "";
   await call("/api/auth/signup", { method: "POST", body: { name: "X", email: "forged@test.fr", password: "secret1", sphere: "beauty", locale: "fr", ref: "nope", doc } });

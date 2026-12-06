@@ -68,7 +68,7 @@ export async function checkoutUrl(row, user, publicUrl) {
     mode: "subscription", customer, client_reference_id: row.id,
     line_items: [{ price, quantity: 1 }],
     success_url: `${publicUrl}/?billing=ok#profile`, cancel_url: `${publicUrl}/?billing=cancel#profile`,
-    ...(coupon ? { discounts: [{ coupon }] } : { allow_promotion_codes: "true" }), locale: ["fr", "de", "ru"].includes(row.locale) ? row.locale : "auto",
+    ...(coupon ? { discounts: [{ coupon }] } : { allow_promotion_codes: "true" }), locale: ["fr", "de", "ru", "en"].includes(row.locale) ? row.locale : "auto",
     subscription_data: { metadata: { biz: row.id }, ...(trialEnd - Date.now() / 1000 > 2 * 86400 ? { trial_end: trialEnd } : {}) },
   });
   return s.url;
@@ -107,13 +107,27 @@ async function couponFor(percent) {
   catch { await stripe("POST", "/coupons", { id, percent_off: percent, duration: "forever", name: percent === 100 ? "Réza — 10 amies invitées" : `Réza — parrainage −${percent} %` }); }
   return id;
 }
-// A friend paid for the first time: the master who invited her gets a free month (and maybe a tier)
-async function rewardReferrer(referrerId) {
-  const paying = (await q(`select count(*)::int as n from businesses where doc->>'referredBy' = $1 and doc->>'refRewarded' = 'true'`, [referrerId]))[0].n;
+// Friends who pay right now (a friend who paid once and left no longer counts)
+export async function payingFriends(referrerId) {
+  return (await q(`select count(*)::int as n from businesses where doc->>'referredBy' = $1 and doc->'billing'->>'status' in ('active', 'past_due')`, [referrerId]))[0].n;
+}
+// The tier follows the friends who are still subscribed: 5 → −30 %, 10 → free; it goes away if they leave
+export async function refreshTier(referrerId) {
+  const paying = await payingFriends(referrerId);
   const tier = paying >= 10 ? 100 : paying >= 5 ? 30 : 0;
+  let before = 0;
+  const { doc } = await updateDoc(referrerId, (d) => { before = d.refDiscount || 0; d.refDiscount = tier; });
+  const b = doc.billing || {};
+  if (tier !== before && b.subscription && ["active", "trialing", "past_due"].includes(b.status)) {
+    if (tier) await stripe("POST", `/subscriptions/${b.subscription}`, { discounts: [{ coupon: await couponFor(tier) }] });
+    else await stripe("DELETE", `/subscriptions/${b.subscription}/discount`).catch(() => {});
+  }
+  return tier;
+}
+// A friend paid for the first time: the master who invited her gets a free month (once per friend)
+async function rewardReferrer(referrerId) {
   const { doc } = await updateDoc(referrerId, (d) => {
     d.refMonths = (d.refMonths || 0) + 1;
-    if (tier > (d.refDiscount || 0)) d.refDiscount = tier;
     const live = ["active", "trialing", "past_due"].includes(d.billing?.status);
     if (!live) d.trialDays = (d.trialDays || 21) + 30; // not paying yet: the free period simply gets longer
   });
@@ -121,7 +135,6 @@ async function rewardReferrer(referrerId) {
   if (["active", "trialing", "past_due"].includes(b.status) && b.customer) {
     const plan = planFor(doc);
     await stripe("POST", `/customers/${b.customer}/balance_transactions`, { amount: -plan.eur * 100, currency: "eur", description: "Réza — 1 mois offert (parrainage)" });
-    if (tier && b.subscription) await stripe("POST", `/subscriptions/${b.subscription}`, { discounts: [{ coupon: await couponFor(tier) }] });
   }
 }
 
@@ -157,6 +170,9 @@ async function saveSubscription(bizId, sub) {
     await updateDoc(bizId, (d) => { if (d.referredBy && !d.refRewarded) { d.refRewarded = true; referrer = d.referredBy; } });
     if (referrer) await rewardReferrer(referrer).catch((e) => console.error("[referral]", e.message));
   }
+  // any change of an invited master's subscription can move the inviter's tier up or down
+  const ref = (await q(`select doc->>'referredBy' as r from businesses where id = $1`, [bizId]))[0]?.r;
+  if (ref) await refreshTier(ref).catch((e) => console.error("[referral]", e.message));
 }
 
 export async function handleWebhook(event) {

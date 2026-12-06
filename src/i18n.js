@@ -75,9 +75,34 @@ export const TX = {
     n_locked: "⏸ Die Testphase von Réza ist vorbei: Die KI antwortet Kundinnen nicht mehr. Aktivieren Sie die Zahlung im Profil oder laden Sie eine Kollegin ein — 3 Wochen mehr.",
     biz_off: "Reza ist von Ihrem Telegram getrennt. Sie können sie jederzeit wieder verbinden.",
   },
+  en: {
+    hello: (biz) => `Hello! 👋 This is the AI assistant of “${biz}”. Write to me: prices, availability, booking.`,
+    no_biz: (url) => `Hello! This is Réza. To write to a pro, open their page in the catalogue: ${url}`,
+    owner_linked: (biz) => `Done ✅ Notifications for “${biz}” will arrive here: new appointments, requests and questions the AI passed to you.`,
+    owner_only: "This is the Réza notification chat. Reply to clients in your Réza workspace.",
+    wait_owner: "Thank you! The pro will reply to you personally very soon 🙏",
+    n_book: (n, s, d, t) => `🗓 New appointment: ${n} — “${s}”, ${d} at ${t}`,
+    n_req: (n, x, u) => `🛠 New request (${u}): ${n} — “${x}”`,
+    n_wait: (n, x) => `✋ ${n} is waiting for your reply: “${x}”`,
+    n_draft: (n) => `✍️ The AI drafted a reply for ${n}. Send it from your workspace.`,
+    n_cancel: (n) => `❌ ${n} cancelled the appointment`,
+    remind: (n, s, biz, t, a) => `Hello ${n}! 😊 A reminder: tomorrow at ${t} you have “${s}” at “${biz}”, ${a}.\nIf your plans have changed, just write here.`,
+    urg: { high: "urgent", normal: "normal", low: "not urgent" },
+    taken: (alt) => `Oops, that slot was just taken 🙈 Free: ${alt}. Which one suits you?`,
+    error: "Sorry, I can't reply right now. The pro will contact you personally.",
+    web: "website",
+    biz_need_link: "For Réza to reply in your Telegram, first open your Réza workspace → Integrations → “Turn on notifications”, then connect the bot in the Telegram settings again.",
+    biz_on: (b) => `Done ✅ Réza is connected to your Telegram and answers new clients on behalf of “${b}”. As soon as you reply in a chat yourself, the AI goes quiet there.`,
+    biz_no_reply: "Réza is connected but can't reply. In Telegram settings → Telegram Business → Chatbots, turn on “Reply to messages”.",
+    basic: (biz, prices, slots, link) => `Hello! 👋 You've written to “${biz}”. The pro will reply to you personally very soon.${prices ? `\n\nServices and prices:\n${prices}` : ""}${slots ? `\n\nNext free slots: ${slots}` : ""}${link ? `\n\nBook online right away: ${link}` : ""}`,
+    basic_more: "Thanks, I've passed it to the pro 🙏",
+    web_guest: "Guest",
+    n_locked: "⏸ Your Réza trial has ended and the AI isn't answering clients for now. Turn on payment in your profile or invite a colleague — you'll get 3 more weeks.",
+    biz_off: "Réza is disconnected from your Telegram. You can reconnect it at any time.",
+  },
 };
 export const tx = (locale) => TX[locale] || TX.ru;
-const LOC = { ru: "ru-RU", fr: "fr-FR", de: "de-DE" };
+const LOC = { ru: "ru-RU", fr: "fr-FR", de: "de-DE", en: "en-GB" };
 export const fmtDay = (iso, locale) => {
   const [y, m, d] = iso.split("-").map(Number);
   return new Intl.DateTimeFormat(LOC[locale] || "ru-RU", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));

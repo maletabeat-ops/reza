@@ -18,7 +18,7 @@ import { demoReply, demoSalon } from "./demo.js";
 import { lockedDoc, blockedDoc } from "./access.js";
 import { countryOf, isBlockedCountry } from "./geo.js";
 import { CURRENCIES } from "./geo.js";
-import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, validWebhook, handleWebhook as handleStripeWebhook } from "./billing.js";
+import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, refreshTier, payingFriends, validWebhook, handleWebhook as handleStripeWebhook } from "./billing.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram } from "./instagram.js";
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
@@ -72,7 +72,7 @@ const SignupBody = z.object({
   email: z.string().trim().toLowerCase().email().max(120),
   password: z.string().min(6).max(200),
   sphere: z.enum(["beauty", "artisan", "concierge", "property"]),
-  locale: z.enum(["ru", "fr", "de"]),
+  locale: z.enum(["ru", "fr", "de", "en"]),
   doc: z.record(z.string(), z.any()),
   ref: z.string().max(40).optional(),
 });
@@ -146,6 +146,8 @@ app.put("/api/profile", auth, async (c) => {
   const name = String(b.name || "").trim().slice(0, 60), published = b.published;
   if (name) await q(`update users set name = $2 where id = $1`, [c.get("user").id, name]);
   if (typeof published === "boolean") await q(`update businesses set published = $2 where id = $1`, [c.get("biz").id, published]);
+  // the business speaks the owner's interface language (notifications, reminders, AI notes)
+  if (["ru", "fr", "de", "en"].includes(b.locale)) await q(`update businesses set locale = $2 where id = $1`, [c.get("biz").id, b.locale]);
   return c.json({ ok: true });
 });
 
@@ -156,6 +158,8 @@ app.delete("/api/account", auth, async (c) => {
   if (!u || !checkPassword(String(b.password || ""), u.pass)) return bad(c, "wrong_credentials", 401);
   await cancelForBusiness(c.get("biz").doc); // stop the card payments first
   await q(`delete from users where id = $1`, [u.id]); // businesses and Telegram links go with it (on delete cascade)
+  const ref = c.get("biz").doc?.referredBy; // the inviter may lose a referral tier
+  if (ref) await refreshTier(ref).catch(() => {});
   deleteCookie(c, COOKIE, { path: "/" });
   return c.json({ ok: true });
 });
@@ -338,7 +342,7 @@ app.post("/api/public/masters/:slug/chat", async (c) => {
 });
 
 // ---------- public demo (no account, nothing stored) ----------
-app.get("/api/demo/salon", (c) => c.json(demoSalon(["fr", "ru", "de"].includes(c.req.query("locale")) ? c.req.query("locale") : "fr")));
+app.get("/api/demo/salon", (c) => c.json(demoSalon(["fr", "ru", "de", "en"].includes(c.req.query("locale")) ? c.req.query("locale") : "fr")));
 app.post("/api/demo/chat", async (c) => {
   const ip = (c.req.header("x-forwarded-for") || "").split(",")[0].trim() || "local";
   if (tooMany("demo:" + ip, 40, 3600e3)) return bad(c, "rate_limited", 429);
@@ -358,7 +362,7 @@ app.post("/api/waitlist", async (c) => {
   const email = String(b.email || "").trim().toLowerCase().slice(0, 120), sector = String(b.sector || "");
   if (!/^\S+@\S+\.\S+$/.test(email) || !["artisan", "concierge", "property", "client"].includes(sector)) return bad(c, "invalid");
   await q(`insert into waitlist (email, sector, city, locale) values ($1,$2,$3,$4) on conflict (email, sector) do update set city = excluded.city`,
-    [email, sector, String(b.city || "").trim().slice(0, 60) || null, ["ru", "fr", "de"].includes(b.locale) ? b.locale : null]);
+    [email, sector, String(b.city || "").trim().slice(0, 60) || null, ["ru", "fr", "de", "en"].includes(b.locale) ? b.locale : null]);
   return c.json({ ok: true });
 });
 
@@ -406,8 +410,8 @@ app.post("/api/track", async (c) => {
 app.get("/api/referral", auth, async (c) => {
   let row = await getBusiness("id", c.get("biz").id);
   if (!row.doc.refCode) row = (await updateDoc(row.id, (d) => { d.refCode ||= crypto.randomBytes(5).toString("hex"); })).row && await getBusiness("id", row.id);
-  const friends = await q(`select doc->>'refRewarded' as paid, doc->>'refActive' as active from businesses where doc->>'referredBy' = $1`, [row.id]);
-  const paying = friends.filter((f) => f.paid === "true").length, active = friends.filter((f) => f.active === "true").length;
+  const friends = await q(`select doc->>'refActive' as active from businesses where doc->>'referredBy' = $1`, [row.id]);
+  const paying = await payingFriends(row.id), active = friends.filter((f) => f.active === "true").length;
   return c.json({ code: row.doc.refCode, link: `${PUBLIC_URL || ""}/?ref=${row.doc.refCode}`, invited: friends.length, active, paying, bonuses: row.doc.refBonus || 0,
     months: row.doc.refMonths || 0, discount: row.doc.refDiscount || 0, next: paying < 5 ? 5 : paying < 10 ? 10 : null });
 });
