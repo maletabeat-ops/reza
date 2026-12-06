@@ -9,8 +9,8 @@ const SALONS = {
   fr: { name: "Atelier Inès", owner: "Inès", kind: "prothésiste ongulaire et cils", city: "Lyon", address: "Lyon 6e, rue Vendôme", cur: "€",
     services: [["Pose gel mains", 45, 75], ["Semi-permanent mains", 32, 45], ["Remplissage gel", 38, 60], ["Extension de cils cil à cil", 65, 120], ["Rehaussement de cils", 50, 60]],
     policy: "Annulation gratuite jusqu'à 24 h avant. Au-delà de 15 min de retard, la prestation peut être écourtée. Paiement carte ou espèces. Pas de dépose d'une pose faite ailleurs sans rendez-vous de dépose (15 €)." },
-  ru: { name: "Студия Алины", owner: "Алина", kind: "мастер маникюра и ресниц", city: "Казань", address: "Казань, ул. Баумана", cur: "₽",
-    services: [["Маникюр с покрытием гель-лак", 2200, 90], ["Наращивание ногтей", 3200, 150], ["Коррекция наращивания", 2600, 120], ["Наращивание ресниц 2D", 2800, 120], ["Ламинирование ресниц", 2000, 60]],
+  ru: { name: "Студия Алины", owner: "Алина", kind: "мастер маникюра и ресниц", city: "Алматы", address: "Алматы, мкр. Самал-2", cur: "₸",
+    services: [["Маникюр с покрытием гель-лак", 6000, 90], ["Наращивание ногтей", 8500, 150], ["Коррекция наращивания", 7000, 120], ["Наращивание ресниц 2D", 8000, 120], ["Ламинирование ресниц", 5500, 60]],
     policy: "Бесплатная отмена или перенос не позднее чем за 24 часа. При опоздании больше 15 минут процедуру могут сократить. Оплата картой, переводом или наличными." },
   de: { name: "Studio Lena", owner: "Lena", kind: "Nageldesignerin und Wimpernstylistin", city: "Berlin", address: "Berlin-Mitte, Torstraße", cur: "€",
     services: [["Gel-Modellage Hände", 55, 90], ["Shellac Hände", 38, 45], ["Gel-Auffüllen", 45, 75], ["Wimpernverlängerung 1:1", 85, 120], ["Wimpernlifting", 60, 60]],
@@ -20,7 +20,7 @@ const SALONS = {
 function demoDoc(locale) {
   const s = SALONS[locale] || SALONS.fr;
   return {
-    biz: { name: s.name, owner: s.owner, kind: s.kind, city: s.city, address: s.address, policy: s.policy, cur: s.cur, tz: TZ_DEFAULT[locale] || "Europe/Paris", mode: "booking",
+    biz: { name: s.name, owner: s.owner, kind: s.kind, city: s.city, address: s.address, policy: s.policy, cur: s.cur, tz: locale === "ru" ? "Asia/Almaty" : (TZ_DEFAULT[locale] || "Europe/Paris"), mode: "booking",
       hours: HOURS, services: s.services.map(([name, price, duration]) => ({ name, price, duration })) },
     team: { kind: "solo", staff: [] }, mode: "auto", paused: false, tone: "warm", guard: { offtopic: true, pause: true },
     items: [], convos: [], alerts: [], activity: [], readAt: 0,
