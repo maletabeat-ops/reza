@@ -358,6 +358,29 @@ app.post("/api/waitlist", async (c) => {
   return c.json({ ok: true });
 });
 
+// who is behind Réza (from the server settings) and how to reach a human
+app.get("/api/public/company", (c) => c.json({
+  name: process.env.LEGAL_NAME || "", siret: process.env.LEGAL_SIRET || "", city: (process.env.LEGAL_ADDRESS || "").split(",").pop().trim(),
+  email: process.env.CONTACT_EMAIL || "", telegram: (process.env.SUPPORT_TELEGRAM || "").replace(/^@/, ""),
+}));
+// public counters, shown on the landing page only once they mean something
+let statsCache = null;
+app.get("/api/public/stats", async (c) => {
+  if (!statsCache || Date.now() - statsCache.ts > 10 * 60e3) {
+    const rows = await q(`select doc from businesses`);
+    let masters = 0, messages = 0, bookings = 0;
+    for (const r of rows.map(fixRow)) {
+      const d = r.doc; if (!d?.convos) continue;
+      masters++;
+      messages += d.convos.reduce((a, cv) => a + cv.msgs.filter((m) => m.from === "bot").length, 0);
+      bookings += d.items.filter((i) => i.kind === "booking" && !i.example && i.status !== "cancelled").length;
+    }
+    statsCache = { ts: Date.now(), masters, messages, bookings };
+  }
+  const { masters, messages, bookings } = statsCache;
+  return c.json({ masters, messages, bookings, show: masters >= Number(process.env.STATS_MIN_MASTERS || 10) && messages >= 200 });
+});
+
 // prices for the visitor's region (the landing page sends the browser time zone)
 app.get("/api/public/pricing", (c) => c.json(c.req.query("country") ? pricingForCountry(String(c.req.query("country")).toUpperCase().slice(0, 2)) : pricingFor(String(c.req.query("tz") || ""))));
 

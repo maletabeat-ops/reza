@@ -45,3 +45,5 @@ services:
         sync: false
       - key: CATALOG_MIN
         sync: false
+      - key: SUPPORT_TELEGRAM
+        sync: false

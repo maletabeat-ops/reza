@@ -503,6 +503,14 @@ test("waiting list and the catalogue threshold", async () => {
   assert.equal(list.json.soon, true, "fewer than 10 real masters: the catalogue says it opens soon");
 });
 
+test("public trust info: company from settings, counters hidden until they mean something", async () => {
+  const co = (await call("/api/public/company")).json;
+  assert.equal(typeof co.name, "string"); assert.equal(typeof co.telegram, "string");
+  const st = (await call("/api/public/stats")).json;
+  assert.equal(st.show, false, "a handful of test accounts is not shown as social proof");
+  assert.ok(st.masters >= 1);
+});
+
 test("legal pages are public and localised", async () => {
   for (const path of ["/privacy", "/terms", "/data-deletion", "/mentions-legales"]) {
     const r = await fetch(BASE + path + "?lang=fr"); assert.equal(r.status, 200);
