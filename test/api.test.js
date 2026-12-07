@@ -7,11 +7,12 @@ import http from "node:http";
 import crypto from "node:crypto";
 
 // A stand-in for the Instagram / Graph API so the Instagram flow runs offline.
-const IG_PORT = 3997, IG_SECRET = "igsecret", igSent = [], mails = [];
+const IG_PORT = 3997, IG_SECRET = "igsecret", igSent = [], mails = [], pushes = [];
 const igMock = http.createServer((req, res) => {
-  let body = ""; req.on("data", (c) => (body += c));
+  let body = ""; const chunks = []; req.on("data", (c) => { chunks.push(c); body += c; });
   req.on("end", () => {
     const u = new URL(req.url, "http://x"), out = (j) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(j)); };
+    if (u.pathname.startsWith("/push/")) { pushes.push({ path: u.pathname, headers: req.headers, body: Buffer.concat(chunks) }); res.statusCode = u.pathname === "/push/gone" ? 410 : 201; return res.end(); }
     if (u.pathname === "/v3/smtp/email") { mails.push({ key: req.headers["api-key"], ...JSON.parse(body) }); return out({ messageId: "m" + mails.length }); }
     if (u.pathname === "/v27.0/oauth/access_token") return out(u.searchParams.get("code") === "good" && u.searchParams.get("client_secret") === IG_SECRET
       ? { access_token: "long", token_type: "bearer" }
@@ -91,7 +92,7 @@ before(async () => {
   await new Promise((r) => igMock.listen(IG_PORT, r));
   await new Promise((r) => stMock.listen(ST_PORT, r));
   proc = spawn("node", ["src/server.js"], { env: { ...process.env, PORT: String(PORT), PGLITE_DIR: DB, REZA_FAKE_AI: "1", CRON_SECRET: "k", DATABASE_URL: process.env.TEST_DATABASE_URL || "", PGSSL: "disable", TELEGRAM_BOT_TOKEN: "", PUBLIC_URL: BASE,
-    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", INSTAGRAM_CONFIG_ID: "cfg9", INSTAGRAM_OPEN: "1", BREVO_API_KEY: "bk", MAIL_FROM: "hello@reza.test", MAIL_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
+    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", INSTAGRAM_CONFIG_ID: "cfg9", INSTAGRAM_OPEN: "1", BREVO_API_KEY: "bk", PUSH_ALLOW_HTTP: "1", MAIL_FROM: "hello@reza.test", MAIL_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
     ADMIN_EMAILS: "boss@test.dev", STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: ST_HOOK, STRIPE_API_BASE: `http://localhost:${ST_PORT}` }, stdio: "inherit" });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + "/api/health")).ok) return; } catch {} await wait(250); }
   throw new Error("server did not start");
@@ -640,4 +641,51 @@ test("trust: the EU badge and legal pages follow the real server locations", asy
   assert.ok(!priv.includes("Frankfurt"), "no Frankfurt claim when the database region is unknown");
   const terms = await fetch(`${BASE}/terms?lang=fr`).then((r) => r.text());
   assert.ok(terms.includes("Assistant IA") && terms.includes("DPA"));
+});
+
+test("push: the installed app gets an encrypted, VAPID-signed notification; dead subscriptions are removed", async () => {
+  const r = await call("/api/auth/signup", { method: "POST", body: { name: "Pia", email: "pia@test.dev", password: "secret1", sphere: "beauty", locale: "en", doc: { ...doc, biz: { ...doc.biz, tz: "Europe/Paris" } } } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const { key } = (await call("/api/push/key")).json;
+  // the "phone": its own key pair and auth secret
+  const ua = crypto.createECDH("prime256v1"); ua.generateKeys();
+  const auth = crypto.randomBytes(16);
+  const sub = { endpoint: `http://localhost:${IG_PORT}/push/dev1`, keys: { p256dh: ua.getPublicKey().toString("base64url"), auth: auth.toString("base64url") } };
+  assert.equal((await call("/api/push/subscribe", { method: "POST", body: { sub } })).status, 200);
+  assert.equal((await call("/api/push/subscribe", { method: "POST", body: { sub: { endpoint: "javascript:x", keys: {} } } })).status, 400);
+  assert.equal((await call("/api/push/subscribe", { method: "POST", body: { sub: { ...sub, endpoint: `http://localhost:${IG_PORT}/push/gone` } } })).status, 200);
+  const j = await call("/api/push/test", { method: "POST", body: { text: "New booking: Lena" } });
+  assert.equal(j.json.sent, 1);
+  const p = pushes.find((x) => x.path === "/push/dev1");
+  assert.equal(p.headers["content-encoding"], "aes128gcm");
+  // VAPID: the JWT is signed by the server's public key
+  const [, tok, k] = p.headers.authorization.match(/^vapid t=([^,]+), k=(.+)$/);
+  assert.equal(k, key);
+  const [h, b, sig] = tok.split("."), pub = Buffer.from(key, "base64url");
+  const jwk = { kty: "EC", crv: "P-256", x: pub.subarray(1, 33).toString("base64url"), y: pub.subarray(33).toString("base64url") };
+  assert.ok(crypto.verify("sha256", Buffer.from(`${h}.${b}`), { key: crypto.createPublicKey({ format: "jwk", key: jwk }), dsaEncoding: "ieee-p1363" }, Buffer.from(sig, "base64url")));
+  assert.equal(JSON.parse(Buffer.from(b, "base64url")).aud, `http://localhost:${IG_PORT}`);
+  // RFC 8291: decrypt as the browser would
+  const buf = p.body, salt = buf.subarray(0, 16), idlen = buf[20], asPub = buf.subarray(21, 21 + idlen), ct = buf.subarray(21 + idlen);
+  const hmac = (kk, d) => crypto.createHmac("sha256", kk).update(d).digest();
+  const shared = ua.computeSecret(asPub);
+  const ikm = hmac(hmac(auth, shared), Buffer.concat([Buffer.from("WebPush: info\0"), ua.getPublicKey(), asPub, Buffer.from([1])]));
+  const prk = hmac(salt, ikm);
+  const d = crypto.createDecipheriv("aes-128-gcm", hmac(prk, Buffer.from("Content-Encoding: aes128gcm\0\x01")).subarray(0, 16), hmac(prk, Buffer.from("Content-Encoding: nonce\0\x01")).subarray(0, 12));
+  d.setAuthTag(ct.subarray(ct.length - 16));
+  const plain = Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]);
+  assert.equal(plain[plain.length - 1], 2);
+  assert.deepEqual(JSON.parse(plain.subarray(0, -1).toString()), { title: "Réza", body: "New booking: Lena", url: "/#dashboard" });
+  // the 410 subscription was dropped: a second test reaches only the live one
+  const before = pushes.filter((x) => x.path === "/push/gone").length;
+  await call("/api/push/test", { method: "POST", body: {} });
+  assert.equal(pushes.filter((x) => x.path === "/push/gone").length, before, "gone subscription removed");
+});
+
+test("the web app script parses (a syntax error would leave a blank screen)", async () => {
+  const vm = await import("node:vm");
+  const html = await fetch(BASE + "/").then((r) => r.text());
+  const scripts = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((x) => x.trim());
+  assert.ok(scripts.length > 0);
+  for (const code of scripts) new vm.Script(code); // throws SyntaxError on duplicate declarations, typos…
 });

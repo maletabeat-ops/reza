@@ -7,6 +7,7 @@ import { z } from "zod";
 import crypto from "node:crypto";
 import { initDb, q, getBusiness, updateDoc, fixRow, dataRegion } from "./db.js";
 import { sendMail, mailConfigured } from "./mail.js";
+import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
 import { buildSystem, applyDecision, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds } from "./logic.js";
@@ -426,6 +427,24 @@ app.post("/api/waitlist", async (c) => {
   return c.json({ ok: true });
 });
 
+// ---------- push notifications for the installed app ----------
+app.get("/api/push/key", (c) => c.json({ key: pushPublicKey() }));
+app.post("/api/push/subscribe", auth, async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  if (!(await saveSub(c.get("biz").id, b.sub))) return bad(c, "invalid");
+  return c.json({ ok: true });
+});
+app.post("/api/push/unsubscribe", auth, async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  await dropSub(c.get("biz").id, b.endpoint);
+  return c.json({ ok: true });
+});
+app.post("/api/push/test", auth, async (c) => {
+  if (tooMany("pushtest:" + c.get("biz").id, 5, 600e3)) return bad(c, "rate_limited", 429);
+  const b = await c.req.json().catch(() => ({}));
+  return c.json({ sent: await pushToBusiness(c.get("biz").id, "Réza", String(b.text || "✅").slice(0, 200)) });
+});
+
 // who is behind Réza (from the server settings) and how to reach a human
 app.get("/api/public/company", (c) => c.json({
   name: process.env.LEGAL_NAME || "", siret: process.env.LEGAL_SIRET || "", city: (process.env.LEGAL_ADDRESS || "").split(",").pop().trim(),
@@ -596,6 +615,7 @@ export { app };
 if (process.env.REZA_NO_LISTEN !== "1") {
   await initDb();
   await migrateInstagram();
+  await migratePush();
   await migrateAdmin();
   // emergency access for the owner of Réza: set ADMIN_NEW_PASSWORD in Render, log in, then delete it
   if (process.env.ADMIN_NEW_PASSWORD?.length >= 6) {

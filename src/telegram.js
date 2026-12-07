@@ -1,5 +1,6 @@
 // One shared Telegram bot for all Reza businesses.
 // Clients open t.me/<bot>?start=<business-slug>; owners link notifications with ?start=pro_<code>.
+import { pushToBusiness } from "./push.js";
 import crypto from "node:crypto";
 import { q, getBusiness, updateDoc } from "./db.js";
 import { tx, fmtDay } from "./i18n.js";
@@ -68,6 +69,8 @@ export async function setupTelegram(publicUrl) {
 }
 
 export async function notifyOwner(row, texts) {
+  // the installed app gets a push too (fire and forget: a slow push service must not delay the reply)
+  if (row?.id && texts?.length) pushToBusiness(row.id, "Réza", texts.join("\n")).catch(() => {});
   if (!row?.tg_owner_chat) return;
   for (const t of texts) await sendText(row.tg_owner_chat, t);
 }
