@@ -50,7 +50,7 @@ function meJson(user, row) {
     business: {
       slug: row.slug, sphere: row.sphere, locale: row.locale, published: row.published,
       tgLinked: !!row.tg_owner_chat, tgCode: row.tg_code, botUsername: getBotUsername(),
-      aiReady: aiConfigured(), telegramReady: tgConfigured(), igReady: igConfigured(), publicUrl: PUBLIC_URL,
+      aiReady: aiConfigured(), telegramReady: tgConfigured(), igReady: igOpenFor(user.email), publicUrl: PUBLIC_URL,
       plan: { ...planFor(row.doc), staff: activeStaff(row.doc).length, trialEnds: trialEnds(row.doc), trialDays: row.doc.trialDays || 21, locked: lockedDoc(row.doc, user.email), blocked: blockedDoc(row.doc, user.email), paid: !!row.doc.paidUntil && row.doc.paidUntil > Date.now(),
         billing: row.doc.billing ? { status: row.doc.billing.status || null, plan: row.doc.billing.plan || null, periodEnd: row.doc.billing.periodEnd || null, cancelAtEnd: !!row.doc.billing.cancelAtEnd, customer: !!row.doc.billing.customer } : null },
       stripeReady: stripeConfigured(),
@@ -444,9 +444,12 @@ app.post("/api/stripe/webhook", async (c) => {
 });
 
 // ---------- Instagram ----------
+// Until Meta approves the app (App Review), only accounts with a role on the app can log in,
+// so the button is shown to admins only; INSTAGRAM_OPEN=1 opens it to every master.
+const igOpenFor = (email) => igConfigured() && (process.env.INSTAGRAM_OPEN === "1" || isAdmin(email));
 const IG_REDIRECT = () => `${PUBLIC_URL}/api/instagram/callback`;
 app.get("/api/instagram/connect", auth, (c) => {
-  if (!igConfigured() || !PUBLIC_URL) return c.redirect("/?ig=unavailable#integrations");
+  if (!igOpenFor(c.get("user")?.email) || !PUBLIC_URL) return c.redirect("/?ig=unavailable#integrations");
   return c.redirect(authorizeUrl(IG_REDIRECT(), makeSession(c.get("biz").id, 0.02))); // signed state, valid ~30 min
 });
 app.get("/api/instagram/callback", async (c) => {

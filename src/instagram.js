@@ -1,18 +1,19 @@
-// Instagram Direct through "Instagram API with Instagram Login" (Business Login, no Facebook Page needed).
-// The owner presses "Connect Instagram", logs in on instagram.com, and Reza receives a token for that
-// professional account. Webhooks bring Direct messages; replies go back through the Send API.
+// Instagram Direct through Meta's "Instagram API, setup with Unified login" (Facebook Login for Business
+// with a configuration id; no Facebook Page needed). The owner presses "Connect Instagram", confirms on
+// facebook.com, and Reza receives a business system-user token that does not expire. Webhooks bring Direct
+// messages; replies go back through the Send API on graph.facebook.com.
 import crypto from "node:crypto";
 import { q, getBusiness, updateDoc } from "./db.js";
 import { handleClientMessage } from "./telegram.js";
 
-const APP_ID = process.env.INSTAGRAM_APP_ID;
-const APP_SECRET = process.env.INSTAGRAM_APP_SECRET;
-// base URLs can be pointed at a local mock in tests
-const GRAPH_BASE = process.env.IG_GRAPH_BASE || "https://graph.instagram.com";
-const API_BASE = process.env.IG_API_BASE || "https://api.instagram.com";
-const GRAPH = `${GRAPH_BASE}/v27.0`;
-export const igConfigured = () => !!(APP_ID && APP_SECRET);
-export const IG_SCOPES = "instagram_business_basic,instagram_business_manage_messages";
+const APP_ID = process.env.INSTAGRAM_APP_ID;          // the Meta app id (App settings → Basic)
+const APP_SECRET = process.env.INSTAGRAM_APP_SECRET;  // the Meta app secret (same page)
+const CONFIG_ID = process.env.INSTAGRAM_CONFIG_ID;    // Instagram API → Configure your app → Configuration ID
+// base URL can be pointed at a local mock in tests
+const GRAPH_BASE = process.env.IG_GRAPH_BASE || "https://graph.facebook.com";
+const VERSION = "v27.0";
+const GRAPH = `${GRAPH_BASE}/${VERSION}`;
+export const igConfigured = () => !!(APP_ID && APP_SECRET && CONFIG_ID);
 // the string the owner of the Meta app types into "Verify token" in the webhooks settings
 export const igVerifyToken = () => process.env.INSTAGRAM_VERIFY_TOKEN || "";
 
@@ -39,38 +40,42 @@ export async function migrateInstagram() {
     updated_at timestamptz not null default now())`);
 }
 
-const first = (j) => (j && Array.isArray(j.data) ? j.data[0] : j) || {};
+const getJson = async (url, init) => { try { return await (await fetch(url, init)).json(); } catch { return {}; } };
 
 export function authorizeUrl(redirectUri, state) {
-  const p = new URLSearchParams({ client_id: APP_ID, redirect_uri: redirectUri, response_type: "code", scope: IG_SCOPES, state, enable_fb_login: "false" });
-  return `https://www.instagram.com/oauth/authorize?${p}`;
+  const p = new URLSearchParams({ client_id: APP_ID, config_id: CONFIG_ID, redirect_uri: redirectUri, response_type: "code", override_default_response_type: "true", state });
+  return `https://www.facebook.com/${VERSION}/dialog/oauth?${p}`;
 }
 
-// code → short-lived token → long-lived token (≈60 days) → account id → webhook subscription
+// The professional Instagram account the owner shared during login.
+async function findAccount(token) {
+  const a = await getJson(`${GRAPH}/me/assigned_instagram_accounts?${new URLSearchParams({ fields: "id,username", access_token: token })}`);
+  if (a.data?.[0]?.id) return a.data[0];
+  if (a.error) console.warn("[ig] assigned accounts:", JSON.stringify(a.error).slice(0, 200));
+  // older setups share a Facebook Page that carries the Instagram account
+  const p = await getJson(`${GRAPH}/me/accounts?${new URLSearchParams({ fields: "instagram_business_account{id,username}", access_token: token })}`);
+  return (p.data || []).map((x) => x.instagram_business_account).find((x) => x?.id) || null;
+}
+
+// code → token (system user, normally without expiry) → account id → webhook subscription
 export async function connectAccount(businessId, code, redirectUri) {
-  const form = new URLSearchParams({ client_id: APP_ID, client_secret: APP_SECRET, grant_type: "authorization_code", redirect_uri: redirectUri, code });
-  const r1 = await fetch(`${API_BASE}/oauth/access_token`, { method: "POST", body: form });
-  const short = first(await r1.json());
-  if (!short.access_token) throw new Error("code exchange failed");
-  if (!String(short.permissions || IG_SCOPES).includes("instagram_business_manage_messages")) throw new Error("messages permission not granted");
+  const tok = await getJson(`${GRAPH}/oauth/access_token?${new URLSearchParams({ client_id: APP_ID, client_secret: APP_SECRET, redirect_uri: redirectUri, code: String(code || "") })}`);
+  const token = tok.access_token;
+  if (!token) throw new Error("code exchange failed: " + JSON.stringify(tok.error || tok).slice(0, 200));
+  const expires = tok.expires_in ? new Date(Date.now() + tok.expires_in * 1000) : null;
 
-  const r2 = await fetch(`${GRAPH_BASE}/access_token?${new URLSearchParams({ grant_type: "ig_exchange_token", client_secret: APP_SECRET, access_token: short.access_token })}`);
-  const long = await r2.json();
-  const token = long.access_token || short.access_token;
-  const expires = new Date(Date.now() + (long.expires_in || 3600) * 1000);
+  const acc = await findAccount(token);
+  if (!acc?.id) throw new Error("no Instagram account shared (check business_management in the configuration)");
+  const igId = String(acc.id);
 
-  const me = first(await (await fetch(`${GRAPH}/me?${new URLSearchParams({ fields: "user_id,username", access_token: token })}`)).json());
-  const igId = String(me.user_id || "");
-  if (!igId) throw new Error("account id missing");
-
-  const sub = await (await fetch(`${GRAPH}/${igId}/subscribed_apps?${new URLSearchParams({ subscribed_fields: "messages", access_token: token })}`, { method: "POST" })).json();
+  const sub = await getJson(`${GRAPH}/${igId}/subscribed_apps?${new URLSearchParams({ subscribed_fields: "messages", access_token: token })}`, { method: "POST" });
   if (!sub.success) console.warn("[ig] webhook subscription:", JSON.stringify(sub).slice(0, 200));
 
   await q(`insert into ig_accounts (ig_id, business_id, username, token, expires_at, updated_at) values ($1,$2,$3,$4,$5,now())
            on conflict (ig_id) do update set business_id = excluded.business_id, username = excluded.username, token = excluded.token, expires_at = excluded.expires_at, updated_at = now()`,
-    [igId, businessId, me.username || null, seal(token), expires]);
-  await updateDoc(businessId, (d) => { d.ig = { connected: true, username: me.username || "", ts: Date.now() }; d.channels = { ...(d.channels || {}), instagram: true }; });
-  return { username: me.username };
+    [igId, businessId, acc.username || null, seal(token), expires]);
+  await updateDoc(businessId, (d) => { d.ig = { connected: true, username: acc.username || "", ts: Date.now() }; d.channels = { ...(d.channels || {}), instagram: true }; });
+  return { username: acc.username };
 }
 
 export async function disconnectAccount(businessId) {
@@ -127,15 +132,17 @@ export async function handleWebhook(payload) {
       const echo = !!m.is_echo;
       if (echo && sentMids.has(m.mid)) continue; // our own AI reply
       const client = String(echo ? ev.recipient?.id : ev.sender?.id);
-      const key = igId + ":" + client;
-      const job = (queues.get(key) || Promise.resolve()).then(() => handleEvent(igId, client, m.text, echo)).catch((e) => console.error("[ig] event failed", e));
+      const ours = String((echo ? ev.sender?.id : ev.recipient?.id) || igId);
+      const key = ours + ":" + client;
+      const job = (queues.get(key) || Promise.resolve()).then(() => handleEvent(ours, igId, client, m.text, echo)).catch((e) => console.error("[ig] event failed", e));
       queues.set(key, job); job.finally(() => { if (queues.get(key) === job) queues.delete(key); });
     }
   }
 }
 
-async function handleEvent(igId, igsid, text, ownerWrote) {
-  const acc = (await q(`select * from ig_accounts where ig_id = $1`, [igId]))[0];
+async function handleEvent(ours, entryId, igsid, text, ownerWrote) {
+  const acc = (await q(`select * from ig_accounts where ig_id = $1 or ig_id = $2 order by (ig_id = $1) desc limit 1`, [ours, entryId]))[0];
+  const igId = acc?.ig_id;
   if (!acc) return;
   const convoId = "ig" + igsid;
   if (ownerWrote) { // the owner answered from the Instagram app: keep it and pause the AI here
@@ -156,15 +163,11 @@ async function handleEvent(igId, igsid, text, ownerWrote) {
   });
 }
 
-// Long-lived tokens last ~60 days; refresh the ones that expire within 20 days (called from the hourly cron).
+// System-user tokens from Unified login do not expire. If a configuration was made with an expiry,
+// warn so the owner reconnects in time (called from the hourly cron).
 export async function refreshTokens() {
-  const rows = await q(`select * from ig_accounts where expires_at is null or expires_at < now() + interval '20 days'`);
-  for (const acc of rows) {
-    try {
-      const j = await (await fetch(`${GRAPH_BASE}/refresh_access_token?${new URLSearchParams({ grant_type: "ig_refresh_token", access_token: open(acc.token) })}`)).json();
-      if (j.access_token) await q(`update ig_accounts set token = $2, expires_at = $3, updated_at = now() where ig_id = $1`, [acc.ig_id, seal(j.access_token), new Date(Date.now() + (j.expires_in || 5184000) * 1000)]);
-    } catch (err) { console.error("[ig] refresh failed", acc.ig_id, err.message); }
-  }
+  const rows = await q(`select ig_id, business_id from ig_accounts where expires_at is not null and expires_at < now() + interval '7 days'`);
+  for (const r of rows) console.warn("[ig] token expires soon, reconnect needed:", r.ig_id, r.business_id);
 }
 
 export async function igIdForBusiness(businessId) {

@@ -12,11 +12,10 @@ const igMock = http.createServer((req, res) => {
   let body = ""; req.on("data", (c) => (body += c));
   req.on("end", () => {
     const u = new URL(req.url, "http://x"), out = (j) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(j)); };
-    if (u.pathname === "/oauth/access_token") return out(new URLSearchParams(body).get("code") === "good"
-      ? { data: [{ access_token: "short", user_id: "1784", permissions: "instagram_business_basic,instagram_business_manage_messages" }] }
-      : { error_message: "bad code" });
-    if (u.pathname === "/access_token") return out({ access_token: "long", token_type: "bearer", expires_in: 5184000 });
-    if (u.pathname === "/v27.0/me") return out({ data: [{ user_id: "1784", username: "studio_test" }] });
+    if (u.pathname === "/v27.0/oauth/access_token") return out(u.searchParams.get("code") === "good" && u.searchParams.get("client_secret") === IG_SECRET
+      ? { access_token: "long", token_type: "bearer" }
+      : { error: { message: "bad code" } });
+    if (u.pathname === "/v27.0/me/assigned_instagram_accounts") return out({ data: [{ id: "1784", username: "studio_test" }] });
     if (u.pathname === "/v27.0/1784/subscribed_apps") return out({ success: true });
     if (u.pathname === "/v27.0/1784/messages") {
       if (req.headers.authorization !== "Bearer long") return out({ error: { message: "bad token" } });
@@ -90,7 +89,7 @@ before(async () => {
   await new Promise((r) => igMock.listen(IG_PORT, r));
   await new Promise((r) => stMock.listen(ST_PORT, r));
   proc = spawn("node", ["src/server.js"], { env: { ...process.env, PORT: String(PORT), PGLITE_DIR: DB, REZA_FAKE_AI: "1", CRON_SECRET: "k", DATABASE_URL: process.env.TEST_DATABASE_URL || "", PGSSL: "disable", TELEGRAM_BOT_TOKEN: "", PUBLIC_URL: BASE,
-    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", IG_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
+    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", INSTAGRAM_CONFIG_ID: "cfg9", INSTAGRAM_OPEN: "1", IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
     ADMIN_EMAILS: "boss@test.dev", STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: ST_HOOK, STRIPE_API_BASE: `http://localhost:${ST_PORT}` }, stdio: "inherit" });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + "/api/health")).ok) return; } catch {} await wait(250); }
   throw new Error("server did not start");
@@ -263,13 +262,14 @@ test("Instagram: one-button login, webhook checks, AI answers in Direct, owner t
   assert.equal((await fetch(BASE + "/api/instagram/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=1")).status, 403);
   assert.equal((await fetch(BASE + "/api/instagram/webhook", { method: "POST", headers: { "x-hub-signature-256": "sha256=00" }, body: "{}" })).status, 403, "unsigned delivery rejected");
 
-  // "Connect Instagram" sends the owner to instagram.com with a signed state
+  // "Connect Instagram" sends the owner to the Facebook Login for Business dialog with a signed state
   const go = await fetch(BASE + "/api/instagram/connect", { headers: { cookie }, redirect: "manual" });
   assert.equal(go.status, 302);
   const auth = new URL(go.headers.get("location"));
-  assert.equal(auth.host, "www.instagram.com");
+  assert.equal(auth.host, "www.facebook.com");
+  assert.equal(auth.searchParams.get("config_id"), "cfg9");
   assert.equal(auth.searchParams.get("redirect_uri"), BASE + "/api/instagram/callback");
-  assert.match(auth.searchParams.get("scope"), /instagram_business_manage_messages/);
+  assert.equal(auth.searchParams.get("scope"), null, "Unified login takes permissions from the configuration");
   const state = auth.searchParams.get("state");
   const forged = await fetch(BASE + "/api/instagram/callback?code=good&state=forged", { redirect: "manual" });
   assert.match(forged.headers.get("location"), /ig=denied/);

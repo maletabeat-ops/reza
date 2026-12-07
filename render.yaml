@@ -27,6 +27,8 @@ services:
         sync: false
       - key: INSTAGRAM_APP_SECRET
         sync: false
+      - key: INSTAGRAM_CONFIG_ID
+        sync: false
       - key: INSTAGRAM_VERIFY_TOKEN
         sync: false
       - key: CONTACT_EMAIL
