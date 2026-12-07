@@ -69,6 +69,7 @@ export async function connectAccount(businessId, code, redirectUri) {
   const igId = String(acc.id);
 
   const sub = await getJson(`${GRAPH}/${igId}/subscribed_apps?${new URLSearchParams({ subscribed_fields: "messages", access_token: token })}`, { method: "POST" });
+  igLog.subscribe = { at: new Date().toISOString(), igId, result: sub };
   if (!sub.success) console.warn("[ig] webhook subscription:", JSON.stringify(sub).slice(0, 200));
 
   await q(`insert into ig_accounts (ig_id, business_id, username, token, expires_at, updated_at) values ($1,$2,$3,$4,$5,now())
@@ -120,7 +121,10 @@ async function senderName(acc, igsid) {
 
 // One webhook delivery may hold several events; each sender is handled in order.
 const queues = new Map();
+export const igLog = { webhooks: [], subscribe: null };
+const note = (x) => { igLog.webhooks.unshift({ at: new Date().toISOString(), ...x }); igLog.webhooks.length = Math.min(igLog.webhooks.length, 20); };
 export async function handleWebhook(payload) {
+  note({ object: payload?.object, entries: (payload?.entry || []).map((e) => ({ id: String(e.id), messaging: (e.messaging || []).length, changes: (e.changes || []).map((ch) => ch.field) })) });
   if (payload?.object !== "instagram") return;
   for (const entry of payload.entry || []) {
     const igId = String(entry.id);
@@ -172,4 +176,23 @@ export async function refreshTokens() {
 
 export async function igIdForBusiness(businessId) {
   return (await q(`select ig_id from ig_accounts where business_id = $1 limit 1`, [businessId]))[0]?.ig_id || null;
+}
+
+// Admin diagnostics: what Meta says about the connected accounts and the webhook subscription.
+export async function igDiagnose() {
+  const rows = await q(`select ig_id, business_id, username, token, expires_at, updated_at from ig_accounts order by updated_at desc limit 10`);
+  const accounts = [];
+  for (const r of rows) {
+    const token = open(r.token);
+    const [me, subs, convos] = await Promise.all([
+      getJson(`${GRAPH}/${r.ig_id}?${new URLSearchParams({ fields: "id,username,name", access_token: token })}`),
+      getJson(`${GRAPH}/${r.ig_id}/subscribed_apps?${new URLSearchParams({ access_token: token })}`),
+      getJson(`${GRAPH}/${r.ig_id}/conversations?${new URLSearchParams({ platform: "instagram", fields: "id,updated_time", limit: "3", access_token: token })}`),
+    ]);
+    const dbg = await getJson(`${GRAPH}/debug_token?${new URLSearchParams({ input_token: token, access_token: `${APP_ID}|${APP_SECRET}` })}`);
+    accounts.push({ igId: r.ig_id, username: r.username, business: r.business_id, connectedAt: r.updated_at, expires: r.expires_at,
+      profile: me, subscribedApps: subs, conversations: convos,
+      token: dbg.data ? { type: dbg.data.type, valid: dbg.data.is_valid, scopes: dbg.data.scopes, expires: dbg.data.expires_at } : dbg });
+  }
+  return { configured: igConfigured(), graph: GRAPH, lastSubscribe: igLog.subscribe, recentWebhooks: igLog.webhooks, accounts };
 }

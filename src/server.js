@@ -20,7 +20,7 @@ import { lockedDoc, blockedDoc } from "./access.js";
 import { countryOf, isBlockedCountry } from "./geo.js";
 import { CURRENCIES } from "./geo.js";
 import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, refreshTier, payingFriends, validWebhook, handleWebhook as handleStripeWebhook } from "./billing.js";
-import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram } from "./instagram.js";
+import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram, igDiagnose, igLog } from "./instagram.js";
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
 const PROD = process.env.NODE_ENV === "production";
@@ -497,6 +497,10 @@ app.get("/api/instagram/callback", async (c) => {
   try { await connectAccount(bizId, c.req.query("code"), IG_REDIRECT()); return c.redirect("/?ig=ok#integrations"); }
   catch (err) { console.error("[ig] connect failed:", err.message); return c.redirect("/?ig=error#integrations"); }
 });
+app.get("/api/admin/instagram", auth, async (c) => {
+  if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
+  return c.json(await igDiagnose());
+});
 app.post("/api/instagram/disconnect", auth, async (c) => { await disconnectAccount(c.get("biz").id); return c.json({ ok: true }); });
 app.get("/api/instagram/webhook", (c) => {
   const ok = c.req.query("hub.mode") === "subscribe" && igVerifyToken() && c.req.query("hub.verify_token") === igVerifyToken();
@@ -504,7 +508,10 @@ app.get("/api/instagram/webhook", (c) => {
 });
 app.post("/api/instagram/webhook", async (c) => {
   const raw = await c.req.text();
-  if (!validSignature(raw, c.req.header("x-hub-signature-256"))) return c.text("forbidden", 403);
+  if (!validSignature(raw, c.req.header("x-hub-signature-256"))) {
+    igLog.webhooks.unshift({ at: new Date().toISOString(), rejected: "bad signature (check INSTAGRAM_APP_SECRET)", bytes: raw.length }); igLog.webhooks.length = Math.min(igLog.webhooks.length, 20);
+    return c.text("forbidden", 403);
+  }
   let payload = null; try { payload = JSON.parse(raw); } catch {}
   if (payload) handleIgWebhook(payload).catch((e) => console.error("[ig] webhook", e));
   return c.text("EVENT_RECEIVED");
