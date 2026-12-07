@@ -28,8 +28,9 @@ async function structured(system, messages, schema, maxTokens = 8000) {
     system,
     messages,
     output_config: { effort: EFFORT, format: { type: "json_schema", schema } },
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default", // if the model declines, the API retries on a fallback model in the same call
+    cache_control: { type: "ephemeral" }, // reuse the prompt + history prefix between replies in one chat (cheaper)
+    // Haiku has no server-side fallback; other current models retry a declined request on a fallback model.
+    ...(MODEL.startsWith("claude-haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }),
   });
   if (res.stop_reason === "refusal") return { refused: true };
   const text = res.content.filter((b) => b.type === "text").map((b) => b.text).join("");
