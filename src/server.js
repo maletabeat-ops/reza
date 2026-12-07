@@ -5,7 +5,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import crypto from "node:crypto";
-import { initDb, q, getBusiness, updateDoc, fixRow } from "./db.js";
+import { initDb, q, getBusiness, updateDoc, fixRow, dataRegion } from "./db.js";
 import { sendMail, mailConfigured } from "./mail.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
@@ -430,6 +430,7 @@ app.post("/api/waitlist", async (c) => {
 app.get("/api/public/company", (c) => c.json({
   name: process.env.LEGAL_NAME || "", siret: process.env.LEGAL_SIRET || "", city: (process.env.LEGAL_ADDRESS || "").split(",").pop().trim(),
   email: process.env.CONTACT_EMAIL || "", telegram: (process.env.SUPPORT_TELEGRAM || "").replace(/^@/, ""),
+  dataEU: dataRegion().eu,
 }));
 // public counters, shown on the landing page only once they mean something
 let statsCache = null;
@@ -455,7 +456,7 @@ app.get("/api/public/pricing", (c) => c.json(c.req.query("country") ? pricingFor
 // ---------- owner statistics ----------
 app.get("/api/admin/stats", auth, async (c) => {
   if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
-  return c.json(await adminStats());
+  return c.json({ ...(await adminStats()), health: { ai: aiConfigured(), mail: mailConfigured(), ig: igConfigured(), igOpen: process.env.INSTAGRAM_OPEN === "1", region: dataRegion() } });
 });
 // anonymous visit counters (no cookies, no IP stored)
 app.post("/api/track", async (c) => {

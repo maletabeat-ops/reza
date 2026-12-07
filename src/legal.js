@@ -1,14 +1,36 @@
 // Public legal pages: privacy policy, terms and data deletion instructions (required by Meta for Instagram).
 // Served at /privacy, /terms and /data-deletion, in English, French, Russian and German (?lang=xx).
+import { dataRegion } from "./db.js";
 const CONTACT = () => process.env.CONTACT_EMAIL || "";
 const OPERATOR = () => process.env.LEGAL_NAME || "Reza";
-const UPDATED = "2026-12-06";
+const UPDATED = "2026-12-07";
 const SIRET = () => process.env.LEGAL_SIRET || "";
 const ADDRESS = () => process.env.LEGAL_ADDRESS || "";
+// Server locations come from the real settings (database host, HOSTING_REGION), never from a hard-coded claim.
+const PLACES = {
+  frankfurt: { en: "Frankfurt, Germany", fr: "Francfort, Allemagne", ru: "Франкфурт, Германия", de: "Frankfurt, Deutschland" },
+  paris: { en: "Paris, France", fr: "Paris, France", ru: "Париж, Франция", de: "Paris, Frankreich" },
+  ireland: { en: "Ireland", fr: "Irlande", ru: "Ирландия", de: "Irland" },
+  stockholm: { en: "Stockholm, Sweden", fr: "Stockholm, Suède", ru: "Стокгольм, Швеция", de: "Stockholm, Schweden" },
+  london: { en: "London, UK", fr: "Londres, Royaume-Uni", ru: "Лондон, Великобритания", de: "London, Vereinigtes Königreich" },
+  oregon: { en: "USA (Oregon)", fr: "États-Unis (Oregon)", ru: "США (Орегон)", de: "USA (Oregon)" },
+  ohio: { en: "USA (Ohio)", fr: "États-Unis (Ohio)", ru: "США (Огайо)", de: "USA (Ohio)" },
+  virginia: { en: "USA (Virginia)", fr: "États-Unis (Virginie)", ru: "США (Вирджиния)", de: "USA (Virginia)" },
+  singapore: { en: "Singapore", fr: "Singapour", ru: "Сингапур", de: "Singapur" },
+};
+const AWS_PLACE = { "eu-central-1": "frankfurt", "eu-west-3": "paris", "eu-west-1": "ireland", "eu-north-1": "stockholm", "eu-west-2": "london", "us-west-2": "oregon", "us-east-2": "ohio", "us-east-1": "virginia", "ap-southeast-1": "singapore" };
+const SERVERS = { en: ", servers in ", fr: ", serveurs : ", ru: ", серверы: ", de: ", Server: " };
+function placeText(lang) {
+  const r = dataRegion(), at = (k) => (k && PLACES[k] ? SERVERS[lang] + PLACES[k][lang] : "");
+  // a Render service without an explicit region runs in Oregon (Render's default)
+  const appKey = Object.keys(PLACES).find((k) => (r.app || "oregon").includes(k));
+  const inP = (k) => (k && PLACES[k] ? ` — ${PLACES[k][lang]}` : "");
+  return { app: at(appKey), db: at(AWS_PLACE[r.db]), app_at: inP(appKey), db_at: inP(AWS_PLACE[r.db]) };
+}
 
 const T = {
   en: {
-    mentions: { title: "Legal notice", sections: [["Publisher", "{op}{siret}{addr}"], ["Publication director", "{opname}"], ["Hosting", "Render Services, Inc., San Francisco, USA (render.com). Database: Neon, Inc. (neon.tech), servers in Frankfurt, Germany."], ["Personal data", "See the privacy policy."]], siret: "Registration number (SIRET)", addr: "Address" },
+    mentions: { title: "Legal notice", sections: [["Publisher", "{op}{siret}{addr}"], ["Publication director", "{opname}"], ["Hosting", "Render Services, Inc., San Francisco, USA (render.com){app}. Database: Neon, Inc. (neon.tech){db}."], ["Personal data", "See the privacy policy."]], siret: "Registration number (SIRET)", addr: "Address" },
     nav: { privacy: "Privacy policy", terms: "Terms of use", deletion: "Data deletion", mentions: "Legal notice" },
     updated: "Last updated",
     contact: (m) => (m ? `Contact: <a href="mailto:${m}">${m}</a>` : "Contact: through the support form in your Reza account (Profile)."),
@@ -30,10 +52,21 @@ const T = {
           "We do not sell personal data, do not use it for advertising and do not use client messages to train AI models.",
         ]],
         ["Service providers", [
-          "Render (application hosting) and Neon (database, stored in Frankfurt, Germany).",
-          "Anthropic (generates the AI replies; messages are sent to its API only to produce a reply).",
-          "Telegram and Meta (Instagram), to receive and send messages in the channels the owner connected.",
+          "Render Services, Inc. (USA): application servers{app_at}.",
+          "Neon, Inc. (USA): database{db_at}.",
+          "Anthropic PBC (USA): writes the AI replies. Messages are sent to it only to produce a reply and are not used to train models.",
+          "Telegram and Meta Platforms (Instagram): receive and send messages in the channels the owner connected.",
+          "Stripe (Ireland): subscription payments of business owners. Reza never sees card numbers.",
+          "Brevo (France): transactional e-mails such as password reset.",
           "Where a provider is outside the EU, transfers rely on the European Commission's standard contractual clauses.",
+        ]],
+        ["Who is responsible (GDPR roles)", [
+          "For business owner accounts, {op} is the data controller.",
+          "For the conversations and bookings of a business's clients, the business owner is the controller and {op} is its processor (GDPR art. 28). We process this data only to run the service for that owner, keep it confidential, use only the providers listed above, help the owner answer requests from clients and delete it when the account is deleted. This section and the terms of use form the data processing agreement (DPA) between the owner and {op}.",
+        ]],
+        ["AI transparency", [
+          "In the first AI reply of every conversation, clients are told that they are talking to the business's AI assistant and that the owner sees the conversation and can step in at any time.",
+          "The AI does not make decisions with legal effects on clients. Anything it is unsure about is handed to the owner.",
         ]],
         ["Retention", [
           "Data is kept while the business account exists. Each conversation keeps at most its last 200 messages.",
@@ -53,6 +86,8 @@ const T = {
         ["The service", ["Reza provides an AI assistant that answers clients and manages bookings on behalf of a business. The business owner configures it and remains responsible for the information it gives (prices, hours, policies)."]],
         ["Owner responsibilities", ["Connect only accounts you own or are authorised to manage.", "Do not use Reza for spam, unlawful content or to message people who did not contact you.", "Check important answers: an AI can make mistakes. Reza hands a conversation to you whenever it is unsure, and stops in a chat as soon as you reply yourself."]],
         ["Availability", ["We do our best to keep Reza available but do not guarantee uninterrupted service. Third-party channels (Telegram, Instagram) have their own rules and limits."]],
+        ["AI assistant", ["Reza tells every client in its first reply that they are talking to an AI assistant. Do not remove or hide this notice."]],
+        ["Data processing (DPA)", ["You instruct {op} to process your clients' data on your behalf, only to provide the service, as described in the privacy policy (“Who is responsible”). That section is our data processing agreement."]],
         ["Ending", ["You can disconnect any channel or delete your account at any time from the dashboard. We may suspend accounts that break these terms."]],
       ],
     },
@@ -65,7 +100,7 @@ const T = {
     },
   },
   fr: {
-    mentions: { title: "Mentions légales", sections: [["Éditeur", "{op}{siret}{addr}"], ["Directeur de la publication", "{opname}"], ["Hébergement", "Render Services, Inc., San Francisco, États-Unis (render.com). Base de données : Neon, Inc. (neon.tech), serveurs à Francfort, Allemagne."], ["Données personnelles", "Voir la politique de confidentialité."]], siret: "SIRET", addr: "Adresse" },
+    mentions: { title: "Mentions légales", sections: [["Éditeur", "{op}{siret}{addr}"], ["Directeur de la publication", "{opname}"], ["Hébergement", "Render Services, Inc., San Francisco, États-Unis (render.com){app}. Base de données : Neon, Inc. (neon.tech){db}."], ["Données personnelles", "Voir la politique de confidentialité."]], siret: "SIRET", addr: "Adresse" },
     nav: { privacy: "Confidentialité", terms: "Conditions d'utilisation", deletion: "Suppression des données", mentions: "Mentions légales" },
     updated: "Dernière mise à jour",
     contact: (m) => (m ? `Contact : <a href="mailto:${m}">${m}</a>` : "Contact : via le formulaire d'aide de votre espace Reza (Profil)."),
@@ -87,10 +122,21 @@ const T = {
           "Nous ne vendons pas les données, ne les utilisons pas pour la publicité et n'utilisons pas les messages des clients pour entraîner des modèles d'IA.",
         ]],
         ["Prestataires", [
-          "Render (hébergement de l'application) et Neon (base de données, stockée à Francfort, Allemagne).",
-          "Anthropic (génère les réponses de l'IA ; les messages lui sont envoyés uniquement pour produire une réponse).",
-          "Telegram et Meta (Instagram), pour recevoir et envoyer les messages sur les canaux connectés.",
+          "Render Services, Inc. (États-Unis) : serveurs de l'application{app_at}.",
+          "Neon, Inc. (États-Unis) : base de données{db_at}.",
+          "Anthropic PBC (États-Unis) : rédige les réponses de l'IA. Les messages lui sont transmis uniquement pour répondre et ne servent pas à entraîner des modèles.",
+          "Telegram et Meta Platforms (Instagram) : réception et envoi des messages sur les canaux connectés par le professionnel.",
+          "Stripe (Irlande) : paiement des abonnements des professionnels. Reza ne voit jamais les numéros de carte.",
+          "Brevo (France) : e-mails transactionnels, par exemple la réinitialisation du mot de passe.",
           "Lorsqu'un prestataire est hors de l'UE, les transferts reposent sur les clauses contractuelles types de la Commission européenne.",
+        ]],
+        ["Qui est responsable (rôles RGPD)", [
+          "Pour les comptes des professionnels, {op} est responsable de traitement.",
+          "Pour les conversations et réservations des clients d'un professionnel, le professionnel est responsable de traitement et {op} est son sous-traitant (art. 28 RGPD). Nous traitons ces données uniquement pour fournir le service à ce professionnel, en garantissons la confidentialité, n'utilisons que les prestataires listés ci-dessus, l'aidons à répondre aux demandes de ses clients et les supprimons à la suppression du compte. Cette section et les conditions d'utilisation constituent l'accord de sous-traitance (DPA) entre le professionnel et {op}.",
+        ]],
+        ["Transparence de l'IA", [
+          "Dès la première réponse de l'IA dans chaque conversation, le client est informé qu'il échange avec l'assistant IA du professionnel, et que celui-ci voit la conversation et peut intervenir à tout moment.",
+          "L'IA ne prend aucune décision produisant des effets juridiques pour les clients. En cas de doute, elle passe la main au professionnel.",
         ]],
         ["Durée de conservation", [
           "Les données sont conservées tant que le compte existe. Chaque conversation garde au plus ses 200 derniers messages.",
@@ -110,6 +156,8 @@ const T = {
         ["Le service", ["Reza fournit une assistante IA qui répond aux clients et gère les rendez-vous pour le compte d'une entreprise. Le professionnel la configure et reste responsable des informations données (prix, horaires, conditions)."]],
         ["Engagements du professionnel", ["Ne connectez que des comptes qui vous appartiennent ou que vous êtes autorisé à gérer.", "N'utilisez pas Reza pour du spam, des contenus illicites ou pour écrire à des personnes qui ne vous ont pas contacté.", "Vérifiez les réponses importantes : une IA peut se tromper. Reza vous passe la main en cas de doute et se met en pause dès que vous répondez vous-même."]],
         ["Disponibilité", ["Nous faisons notre possible pour que Reza reste disponible, sans garantir un service ininterrompu. Les canaux tiers (Telegram, Instagram) ont leurs propres règles et limites."]],
+        ["Assistant IA", ["Reza indique à chaque client, dès sa première réponse, qu'il échange avec un assistant IA. Ne supprimez pas et ne masquez pas cette mention."]],
+        ["Sous-traitance (DPA)", ["Vous chargez {op} de traiter les données de vos clients pour votre compte, uniquement pour fournir le service, comme décrit dans la politique de confidentialité (« Qui est responsable »). Cette section constitue notre accord de sous-traitance."]],
         ["Fin du service", ["Vous pouvez déconnecter un canal ou supprimer votre compte à tout moment depuis votre espace. Nous pouvons suspendre un compte qui enfreint ces conditions."]],
       ],
     },
@@ -122,7 +170,7 @@ const T = {
     },
   },
   ru: {
-    mentions: { title: "Правовая информация", sections: [["Владелец сайта", "{op}{siret}{addr}"], ["Ответственный за публикацию", "{opname}"], ["Хостинг", "Render Services, Inc., Сан-Франциско, США (render.com). База данных: Neon, Inc. (neon.tech), серверы во Франкфурте, Германия."], ["Персональные данные", "См. политику конфиденциальности."]], siret: "SIRET", addr: "Адрес" },
+    mentions: { title: "Правовая информация", sections: [["Владелец сайта", "{op}{siret}{addr}"], ["Ответственный за публикацию", "{opname}"], ["Хостинг", "Render Services, Inc., Сан-Франциско, США (render.com){app}. База данных: Neon, Inc. (neon.tech){db}."], ["Персональные данные", "См. политику конфиденциальности."]], siret: "SIRET", addr: "Адрес" },
     nav: { privacy: "Конфиденциальность", terms: "Условия использования", deletion: "Удаление данных", mentions: "Правовая информация" },
     updated: "Обновлено",
     contact: (m) => (m ? `Связь: <a href="mailto:${m}">${m}</a>` : "Связь: через форму поддержки в кабинете Reza (Профиль)."),
@@ -144,10 +192,21 @@ const T = {
           "Мы не продаём данные, не используем их для рекламы и не обучаем на сообщениях клиентов модели ИИ.",
         ]],
         ["Подрядчики", [
-          "Render (хостинг приложения) и Neon (база данных во Франкфурте, Германия).",
+          "Render Services, Inc. (США): серверы приложения{app_at}.",
+          "Neon, Inc. (США): база данных{db_at}.",
           "Anthropic (генерирует ответы ИИ; сообщения передаются туда только чтобы составить ответ).",
           "Telegram и Meta (Instagram) — чтобы получать и отправлять сообщения в подключённых каналах.",
+          "Stripe (Ирландия): оплата подписки мастерами. Reza никогда не видит номера карт.",
+          "Brevo (Франция): служебные письма, например для сброса пароля.",
           "Если подрядчик находится вне ЕС, передача данных идёт по стандартным договорным условиям Еврокомиссии.",
+        ]],
+        ["Кто отвечает за данные (роли по GDPR)", [
+          "За данные аккаунтов мастеров отвечает {op} (контролёр данных).",
+          "За переписки и записи клиентов мастера отвечает сам мастер, а {op} обрабатывает их по его поручению (обработчик, ст. 28 GDPR). Мы используем эти данные только для работы сервиса этого мастера, храним их конфиденциально, передаём только перечисленным выше подрядчикам, помогаем мастеру отвечать на запросы клиентов и удаляем всё при удалении аккаунта. Этот раздел вместе с условиями использования — соглашение об обработке данных (DPA) между мастером и {op}.",
+        ]],
+        ["Прозрачность ИИ", [
+          "В первом ответе ИИ в каждой переписке клиенту сообщается, что он общается с ИИ-ассистентом мастера, а мастер видит переписку и может подключиться в любой момент.",
+          "ИИ не принимает решений с юридическими последствиями для клиентов. Всё, в чём он не уверен, он передаёт мастеру.",
         ]],
         ["Сроки хранения", [
           "Данные хранятся, пока существует аккаунт бизнеса. В каждой переписке хранятся не больше 200 последних сообщений.",
@@ -167,6 +226,8 @@ const T = {
         ["Сервис", ["Reza — ИИ-помощник, который отвечает клиентам и ведёт запись от имени бизнеса. Владелец настраивает его и отвечает за информацию, которую он сообщает (цены, часы, правила)."]],
         ["Обязанности владельца", ["Подключайте только свои аккаунты или те, которыми вам разрешено управлять.", "Не используйте Reza для спама, незаконного контента и сообщений людям, которые вам не писали.", "Проверяйте важные ответы: ИИ может ошибаться. Reza передаёт вам чат, когда не уверена, и замолкает, как только вы отвечаете сами."]],
         ["Доступность", ["Мы стараемся, чтобы Reza работала без перебоев, но не гарантируем этого. У сторонних каналов (Telegram, Instagram) свои правила и ограничения."]],
+        ["ИИ-ассистент", ["В первом ответе Reza сообщает каждому клиенту, что с ним общается ИИ-ассистент. Не удаляйте и не скрывайте это сообщение."]],
+        ["Обработка данных (DPA)", ["Вы поручаете {op} обрабатывать данные ваших клиентов от вашего имени и только для работы сервиса, как описано в политике конфиденциальности (раздел «Кто отвечает за данные»). Этот раздел — наше соглашение об обработке данных."]],
         ["Прекращение", ["Вы можете отключить любой канал или удалить аккаунт в любой момент в кабинете. Мы можем заблокировать аккаунт, нарушающий эти условия."]],
       ],
     },
@@ -179,7 +240,7 @@ const T = {
     },
   },
   de: {
-    mentions: { title: "Impressum", sections: [["Anbieter", "{op}{siret}{addr}"], ["Verantwortlich für den Inhalt", "{opname}"], ["Hosting", "Render Services, Inc., San Francisco, USA (render.com). Datenbank: Neon, Inc. (neon.tech), Server in Frankfurt, Deutschland."], ["Personenbezogene Daten", "Siehe Datenschutzerklärung."]], siret: "SIRET", addr: "Adresse" },
+    mentions: { title: "Impressum", sections: [["Anbieter", "{op}{siret}{addr}"], ["Verantwortlich für den Inhalt", "{opname}"], ["Hosting", "Render Services, Inc., San Francisco, USA (render.com){app}. Datenbank: Neon, Inc. (neon.tech){db}."], ["Personenbezogene Daten", "Siehe Datenschutzerklärung."]], siret: "SIRET", addr: "Adresse" },
     nav: { privacy: "Datenschutz", terms: "Nutzungsbedingungen", deletion: "Datenlöschung", mentions: "Impressum" },
     updated: "Zuletzt aktualisiert",
     contact: (m) => (m ? `Kontakt: <a href="mailto:${m}">${m}</a>` : "Kontakt: über das Support-Formular in Ihrem Reza-Konto (Profil)."),
@@ -201,10 +262,21 @@ const T = {
           "Wir verkaufen keine Daten, nutzen sie nicht für Werbung und trainieren keine KI-Modelle mit Kundennachrichten.",
         ]],
         ["Dienstleister", [
-          "Render (Hosting der Anwendung) und Neon (Datenbank in Frankfurt, Deutschland).",
-          "Anthropic (erstellt die KI-Antworten; Nachrichten werden nur dafür an die API gesendet).",
-          "Telegram und Meta (Instagram), um Nachrichten in den verbundenen Kanälen zu empfangen und zu senden.",
+          "Render Services, Inc. (USA): Anwendungsserver{app_at}.",
+          "Neon, Inc. (USA): Datenbank{db_at}.",
+          "Anthropic PBC (USA): schreibt die KI-Antworten. Nachrichten werden nur dafür übermittelt und nicht zum Training von Modellen verwendet.",
+          "Telegram und Meta Platforms (Instagram): Empfang und Versand von Nachrichten in den vom Profi verbundenen Kanälen.",
+          "Stripe (Irland): Abo-Zahlungen der Profis. Reza sieht nie Kartennummern.",
+          "Brevo (Frankreich): transaktionale E-Mails, z. B. zum Zurücksetzen des Passworts.",
           "Bei Dienstleistern außerhalb der EU erfolgt die Übermittlung auf Grundlage der Standardvertragsklauseln der EU-Kommission.",
+        ]],
+        ["Wer verantwortlich ist (DSGVO-Rollen)", [
+          "Für die Konten der Profis ist {op} Verantwortlicher.",
+          "Für Chats und Buchungen der Kunden eines Profis ist der Profi Verantwortlicher und {op} sein Auftragsverarbeiter (Art. 28 DSGVO). Wir verarbeiten diese Daten nur, um den Dienst für diesen Profi zu erbringen, behandeln sie vertraulich, nutzen nur die oben genannten Dienstleister, unterstützen den Profi bei Anfragen seiner Kunden und löschen sie mit dem Konto. Dieser Abschnitt bildet zusammen mit den Nutzungsbedingungen den Auftragsverarbeitungsvertrag (AVV) zwischen dem Profi und {op}.",
+        ]],
+        ["KI-Transparenz", [
+          "In der ersten KI-Antwort jedes Chats erfahren Kunden, dass sie mit dem KI-Assistenten des Profis schreiben und dass der Profi den Chat sieht und jederzeit übernehmen kann.",
+          "Die KI trifft keine Entscheidungen mit rechtlicher Wirkung für Kunden. Ist sie unsicher, übergibt sie an den Profi.",
         ]],
         ["Speicherdauer", [
           "Daten bleiben gespeichert, solange das Konto besteht. Pro Gespräch werden höchstens die letzten 200 Nachrichten aufbewahrt.",
@@ -224,6 +296,8 @@ const T = {
         ["Der Dienst", ["Reza ist eine KI-Assistenz, die im Namen eines Unternehmens Kunden antwortet und Termine verwaltet. Der Inhaber richtet sie ein und bleibt für die Angaben verantwortlich (Preise, Zeiten, Regeln)."]],
         ["Pflichten des Inhabers", ["Verbinden Sie nur eigene oder von Ihnen verwaltete Konten.", "Nutzen Sie Reza nicht für Spam, rechtswidrige Inhalte oder Nachrichten an Personen, die Sie nicht kontaktiert haben.", "Prüfen Sie wichtige Antworten: Eine KI kann sich irren. Reza übergibt im Zweifel an Sie und pausiert, sobald Sie selbst antworten."]],
         ["Verfügbarkeit", ["Wir bemühen uns um einen stabilen Betrieb, garantieren ihn aber nicht. Drittkanäle (Telegram, Instagram) haben eigene Regeln und Grenzen."]],
+        ["KI-Assistent", ["Reza teilt jedem Kunden in der ersten Antwort mit, dass er mit einem KI-Assistenten schreibt. Entfernen oder verbergen Sie diesen Hinweis nicht."]],
+        ["Auftragsverarbeitung (AVV)", ["Sie beauftragen {op}, die Daten Ihrer Kunden in Ihrem Auftrag und nur für den Dienst zu verarbeiten, wie in der Datenschutzerklärung („Wer verantwortlich ist“) beschrieben. Dieser Abschnitt ist unser Auftragsverarbeitungsvertrag."]],
         ["Beendigung", ["Sie können jederzeit Kanäle trennen oder Ihr Konto im Profibereich löschen. Konten, die gegen diese Bedingungen verstoßen, können wir sperren."]],
       ],
     },
@@ -253,8 +327,9 @@ export function legalPage(kind, lang) {
     const fill = (x) => x.replace("{op}", OPERATOR()).replace("{opname}", OPERATOR()).replace("{siret}", SIRET() ? ` · ${L.mentions.siret} ${SIRET()}` : "").replace("{addr}", ADDRESS() ? ` · ${L.mentions.addr}: ${ADDRESS()}` : "");
     doc = { ...doc, sections: doc.sections.map(([h, t]) => [h, [fill(t)]]) };
   }
+  const where = placeText(lang), put = (x) => String(x).replace(/\{op\}/g, OPERATOR()).replace(/\{(app|db)(_at)?\}/g, (m, k, a) => where[k + (a || "")]);
   const body = (kind === "privacy" ? `<p class="lead">${esc(doc.intro(OPERATOR()))}</p>` : "") +
-    doc.sections.map(([h, items]) => `<h2>${esc(h)}</h2>${items.length > 1 ? `<ul>${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p>${esc(items[0])}</p>`}`).join("");
+    doc.sections.map(([h, items]) => `<h2>${esc(put(h))}</h2>${items.length > 1 ? `<ul>${items.map((x) => `<li>${esc(put(x))}</li>`).join("")}</ul>` : `<p>${esc(put(items[0]))}</p>`}`).join("");
   const langs = LEGAL_LANGS.map((l) => `<a href="${path[kind]}?lang=${l}"${l === lang ? ' aria-current="true"' : ""}>${l.toUpperCase()}</a>`).join("");
   const nav = Object.entries(path).map(([k, p]) => `<a href="${p}?lang=${lang}"${k === kind ? ' aria-current="true"' : ""}>${esc(L.nav[k])}</a>`).join("");
   const contact = CONTACT() ? L.contact(esc(CONTACT())) : L.contact("");

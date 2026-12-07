@@ -327,6 +327,7 @@ test("Instagram: one-button login, webhook checks, AI answers in Direct, owner t
   for (let i = 0; i < 20 && !igSent.length; i++) await wait(150);
   assert.equal(igSent.length, 1, "AI reply sent to Instagram");
   assert.equal(igSent[0].recipient.id, "4242");
+  assert.match(igSent[0].message.text, /\(AI\)[\s\S]*Hello from test AI/, "the first AI reply says it is an AI (AI Act art. 50)");
   await igHook([{ sender: { id: "4242" }, recipient: { id: "1784" }, timestamp: Date.now(), message: { mid: "m1", text: "hello" } }]); // Meta retry
   // Instagram echoes our own reply back: it must not count as the owner typing
   await igHook([{ sender: { id: "1784" }, recipient: { id: "4242" }, timestamp: Date.now(), message: { mid: "m_out_1", text: "x", is_echo: true } }]);
@@ -629,4 +630,14 @@ test("the web app is served", async () => {
   assert.match(await r.text(), /<title>Réza<\/title>/);
   const red = await fetch(BASE + `/m/anything`, { redirect: "manual" });
   assert.equal(red.status, 302);
+});
+
+test("trust: the EU badge and legal pages follow the real server locations", async () => {
+  const co = await call("/api/public/company");
+  assert.equal(co.json.dataEU, false, "no EU claim without a verified EU database and EU servers");
+  const priv = await fetch(`${BASE}/privacy?lang=en`).then((r) => r.text());
+  for (const p of ["Stripe", "Brevo", "Anthropic", "processor", "AI transparency"]) assert.ok(priv.includes(p), p);
+  assert.ok(!priv.includes("Frankfurt"), "no Frankfurt claim when the database region is unknown");
+  const terms = await fetch(`${BASE}/terms?lang=fr`).then((r) => r.text());
+  assert.ok(terms.includes("Assistant IA") && terms.includes("DPA"));
 });

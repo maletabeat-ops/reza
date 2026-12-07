@@ -88,3 +88,16 @@ export async function updateDoc(businessId, mutate) {
   }
   throw new Error("could not save: too many concurrent updates");
 }
+
+// Where the data actually lives, read from the database host (Neon/Supabase put the cloud region in it).
+// The "EU" trust badge is shown only when both the database and the app servers are verifiably in the EU.
+const REGION_CITY = { "eu-central-1": "Frankfurt", "eu-west-1": "Ireland", "eu-west-2": "London", "eu-west-3": "Paris", "eu-north-1": "Stockholm", "us-east-1": "USA (Virginia)", "us-east-2": "USA (Ohio)", "us-west-2": "USA (Oregon)", "ap-southeast-1": "Singapore" };
+export function dataRegion() {
+  let host = "";
+  try { host = new URL(process.env.DATABASE_URL || "").hostname; } catch {}
+  const db = (host.match(/\b((?:eu|us|ap|sa|ca|me|af|il)-[a-z]+-\d)\b/) || [])[1] || null;
+  const app = (process.env.HOSTING_REGION || "").toLowerCase() || null; // set after moving the Render service, e.g. "frankfurt"
+  const dbEU = !!db && (db.startsWith("eu-") && db !== "eu-west-2");
+  const appEU = !!app && /frankfurt|paris|eu/.test(app);
+  return { db, dbCity: REGION_CITY[db] || null, app, dbEU, appEU, eu: dbEU && appEU };
+}

@@ -211,7 +211,10 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
     } else {
       out = applyDecision(d, c, decision, { locale, source: ch, chatId, bizConn: opts.bizConn || null });
     }
-    if (out.reply) c.msgs.push({ from: "bot", text: out.reply, ts: Date.now(), src: decision.sources || [] });
+    // EU AI Act art. 50: the client is told they are talking to an AI, in the first AI reply of the chat
+    // (the booking-page chat already opens with "I am the AI assistant of …")
+    if (out.reply && ch !== "WEB" && !decision.failed && !c.msgs.some((m) => m.from === "bot" && !m.basic)) out.reply = `${tx(guessLang(text, locale)).ai_intro(d.biz.name)}\n\n${out.reply}`;
+    if (out.reply) c.msgs.push({ from: "bot", text: out.reply, ts: Date.now(), src: decision.sources || [], ...(decision.failed ? { basic: true } : {}) });
     if (decision.note) c.note = decision.note;
   });
   if (out.reply) await send(out.reply);
