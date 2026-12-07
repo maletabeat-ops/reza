@@ -1,3 +1,4 @@
+import zlib from "node:zlib";
 // Reza server: dashboard API, public catalogue API, Telegram webhook, reminders and the web app.
 import { Hono } from "hono";
 import { serve } from "@hono/node-server";
@@ -7,6 +8,7 @@ import { z } from "zod";
 import crypto from "node:crypto";
 import { initDb, q, getBusiness, updateDoc, fixRow, dataRegion } from "./db.js";
 import { sendMail, mailConfigured } from "./mail.js";
+import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
@@ -284,6 +286,7 @@ const publicMaster = (row) => {
   return {
     slug: row.slug, sphere: row.sphere, locale: row.locale,
     name: d.biz.name, city: d.biz.city, address: d.biz.address, cur: d.biz.cur,
+    wa: /^\+\d{8,15}$/.test(d.biz.wa || "") ? d.biz.wa : "",
     services: d.biz.services, hours: d.biz.hours, today: now.date,
     free: row.sphere === "beauty" ? freeSlots(d, 8) : [],
     team: activeStaff(d).map((s) => ({ id: s.id, name: s.name, role: s.role, services: s.services, off: s.off })),
@@ -445,6 +448,16 @@ app.post("/api/push/test", auth, async (c) => {
   return c.json({ sent: await pushToBusiness(c.get("biz").id, "Réza", String(b.text || "✅").slice(0, 200)) });
 });
 
+// errors in visitors' browsers (no personal data: message, place in the code, page type)
+app.post("/api/client-error", async (c) => {
+  const ip = (c.req.header("x-forwarded-for") || "").split(",")[0].trim() || "local";
+  if (tooMany("cerr:" + ip, 10, 3600e3)) return c.body(null, 204);
+  const b = await c.req.json().catch(() => ({}));
+  const msg = String(b.msg || "").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "[email]").slice(0, 300);
+  if (msg) await reportError("browser", { message: msg }, `${String(b.where || "").slice(0, 120)} · ${String(b.page || "").slice(0, 40)}`);
+  return c.body(null, 204);
+});
+
 // who is behind Réza (from the server settings) and how to reach a human
 app.get("/api/public/company", (c) => c.json({
   name: process.env.LEGAL_NAME || "", siret: process.env.LEGAL_SIRET || "", city: (process.env.LEGAL_ADDRESS || "").split(",").pop().trim(),
@@ -475,7 +488,7 @@ app.get("/api/public/pricing", (c) => c.json(c.req.query("country") ? pricingFor
 // ---------- owner statistics ----------
 app.get("/api/admin/stats", auth, async (c) => {
   if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
-  return c.json({ ...(await adminStats()), health: { ai: aiConfigured(), mail: mailConfigured(), ig: igConfigured(), igOpen: process.env.INSTAGRAM_OPEN === "1", region: dataRegion() } });
+  return c.json({ ...(await adminStats()), errors: recentErrors.slice(0, 10), health: { ai: aiConfigured(), mail: mailConfigured(), ig: igConfigured(), igOpen: process.env.INSTAGRAM_OPEN === "1", region: dataRegion() } });
 });
 // anonymous visit counters (no cookies, no IP stored)
 app.post("/api/track", async (c) => {
@@ -537,6 +550,16 @@ app.get("/api/instagram/callback", async (c) => {
   if (!bizId || c.req.query("error")) return c.redirect("/?ig=denied#integrations");
   try { await connectAccount(bizId, c.req.query("code"), IG_REDIRECT()); return c.redirect("/?ig=ok#integrations"); }
   catch (err) { console.error("[ig] connect failed:", err.message); return c.redirect("/?ig=error#integrations"); }
+});
+// full backup of the database as one gzipped JSON file (admin only). Instagram tokens stay encrypted inside.
+app.get("/api/admin/backup", auth, async (c) => {
+  if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
+  const out = { app: "reza", version: 1, created: new Date().toISOString(), tables: {} };
+  for (const t of ["users", "businesses", "tg_business", "tg_chats", "ig_accounts", "push_subs"]) {
+    try { out.tables[t] = await q(`select * from ${t}`); } catch { out.tables[t] = null; }
+  }
+  const gz = zlib.gzipSync(Buffer.from(JSON.stringify(out)));
+  return c.body(gz, 200, { "content-type": "application/gzip", "content-disposition": `attachment; filename="reza-backup-${out.created.slice(0, 10)}.json.gz"`, "cache-control": "no-store" });
 });
 app.get("/api/admin/instagram", auth, async (c) => {
   if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
@@ -608,7 +631,9 @@ app.get("/find", (c) => c.redirect("/#find"));
 app.use("/*", serveStatic({ root: "./public" }));
 app.get("*", serveStatic({ path: "./public/index.html" }));
 
-app.onError((err, c) => { console.error("[http]", err); return c.json({ error: "server_error" }, 500); });
+app.onError((err, c) => { console.error("[http]", err); reportError("server", err, `${c.req.method} ${c.req.path}`).catch(() => {}); return c.json({ error: "server_error" }, 500); });
+process.on("unhandledRejection", (err) => { console.error("[unhandled]", err); reportError("background", err).catch(() => {}); });
+process.on("uncaughtException", (err) => { console.error("[uncaught]", err); reportError("crash", err).catch(() => {}); });
 
 // ---------- start ----------
 export { app };

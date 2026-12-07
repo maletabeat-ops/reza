@@ -689,3 +689,41 @@ test("the web app script parses (a syntax error would leave a blank screen)", as
   assert.ok(scripts.length > 0);
   for (const code of scripts) new vm.Script(code); // throws SyntaxError on duplicate declarations, typos…
 });
+
+test("WhatsApp button: the master's number reaches the public page only in international format", async () => {
+  const r = await call("/api/auth/signup", { method: "POST", body: { name: "Wanda", email: "wanda@test.dev", password: "secret1", sphere: "beauty", locale: "fr", doc: { ...doc, biz: { ...doc.biz, name: "Studio Wa", tz: "Europe/Paris" } } } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const put = async (wa) => { const st = (await call("/api/state")).json; st.doc.biz.wa = wa; return call("/api/state", { method: "PUT", body: { doc: st.doc, deleted: [] } }); };
+  const pub = async () => (await call("/api/public/masters")).json.masters.find((x) => x.name === "Studio Wa");
+  assert.equal((await put("+33612345678")).status, 200);
+  assert.equal((await pub()).wa, "+33612345678");
+  await put("javascript:alert(1)");
+  assert.equal((await pub()).wa, "", "anything but +digits is not published");
+});
+
+test("monitoring: browser errors reach the admin page with e-mails masked", async () => {
+  const e = await fetch(BASE + "/api/client-error", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ msg: "x is undefined for lena@mail.fr", where: "index.html:10:5", page: "#inbox" }) });
+  assert.equal(e.status, 204);
+  const r = await call("/api/auth/signup", { method: "POST", body: { name: "Boss", email: "boss@test.dev", password: "secret1", sphere: "beauty", locale: "ru", doc: { ...doc, biz: { ...doc.biz, tz: "Europe/Paris" } } } });
+  assert.ok([200, 409].includes(r.status));
+  if (r.status === 409) await call("/api/auth/login", { method: "POST", body: { email: "boss@test.dev", password: "secret1" } });
+  const st = await call("/api/admin/stats");
+  assert.equal(st.status, 200);
+  const err = st.json.errors.find((x) => x.where === "browser");
+  assert.ok(err, "browser error listed");
+  assert.ok(err.msg.includes("[email]") && !err.msg.includes("lena@mail.fr"), err.msg);
+});
+
+test("backup: the admin downloads the whole database; nobody else can", async () => {
+  const zlib = await import("node:zlib");
+  await call("/api/auth/login", { method: "POST", body: { email: "boss@test.dev", password: "secret1" } });
+  const res = await fetch(BASE + "/api/admin/backup", { headers: { cookie } });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-disposition"), /reza-backup-\d{4}-\d{2}-\d{2}\.json\.gz/);
+  const data = JSON.parse(zlib.gunzipSync(Buffer.from(await res.arrayBuffer())));
+  assert.equal(data.app, "reza");
+  assert.ok(data.tables.users.some((u) => u.email === "boss@test.dev"));
+  assert.ok(data.tables.businesses.length >= 3);
+  await call("/api/auth/login", { method: "POST", body: { email: "wanda@test.dev", password: "secret1" } });
+  assert.equal((await fetch(BASE + "/api/admin/backup", { headers: { cookie } })).status, 403);
+});
