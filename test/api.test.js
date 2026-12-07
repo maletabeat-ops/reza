@@ -159,6 +159,20 @@ test("forgotten password: a one-time link by email sets a new one", async () => 
   cookie = saved;
 });
 
+test("settings: change the login email and the password (both need the current password)", async () => {
+  const saved = cookie; cookie = "";
+  assert.equal((await call("/api/auth/signup", { method: "POST", body: { name: "Mia", email: "mia@test.dev", password: "secret1", sphere: "beauty", locale: "en", doc } })).status, 200);
+  assert.equal((await call("/api/account/email", { method: "PUT", body: { email: "mia2@test.dev", password: "nope" } })).status, 401);
+  assert.equal((await call("/api/account/email", { method: "PUT", body: { email: "anna@test.dev", password: "secret1" } })).status, 409, "address of another account");
+  assert.equal((await call("/api/account/email", { method: "PUT", body: { email: "Mia2@test.dev", password: "secret1" } })).json.email, "mia2@test.dev");
+  assert.equal((await call("/api/account/password", { method: "PUT", body: { current: "wrong", password: "newpass1" } })).status, 401);
+  assert.equal((await call("/api/account/password", { method: "PUT", body: { current: "secret1", password: "newpass1" } })).status, 200);
+  cookie = "";
+  assert.equal((await call("/api/auth/login", { method: "POST", body: { email: "mia@test.dev", password: "secret1" } })).status, 401);
+  assert.equal((await call("/api/auth/login", { method: "POST", body: { email: "mia2@test.dev", password: "newpass1" } })).status, 200);
+  cookie = saved;
+});
+
 test("dashboard saves settings and keeps server-only fields", async () => {
   const st = await call("/api/state");
   const d = st.json.doc; d.biz.name = "Studio Renamed"; d.biz.cur = "$";

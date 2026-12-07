@@ -190,6 +190,27 @@ app.put("/api/profile", auth, async (c) => {
   return c.json({ ok: true });
 });
 
+// Change the login email or the password: both need the current password
+app.put("/api/account/email", auth, async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const email = String(b.email || "").trim().toLowerCase();
+  if (!z.string().email().max(120).safeParse(email).success) return bad(c, "invalid");
+  const u = (await q(`select * from users where id = $1`, [c.get("user").id]))[0];
+  if (!u || !checkPassword(String(b.password || ""), u.pass)) return bad(c, "wrong_credentials", 401);
+  if (email !== u.email && (await q(`select 1 from users where email = $1`, [email])).length) return bad(c, "email_taken", 409);
+  await q(`update users set email = $2 where id = $1`, [u.id, email]);
+  return c.json({ ok: true, email });
+});
+app.put("/api/account/password", auth, async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const password = String(b.password || "");
+  if (password.length < 6 || password.length > 200) return bad(c, "invalid");
+  const u = (await q(`select * from users where id = $1`, [c.get("user").id]))[0];
+  if (!u || !checkPassword(String(b.current || ""), u.pass)) return bad(c, "wrong_credentials", 401);
+  await q(`update users set pass = $2 where id = $1`, [u.id, hashPassword(password)]);
+  return c.json({ ok: true });
+});
+
 // Delete the account and its business (asked twice in the interface)
 app.delete("/api/account", auth, async (c) => {
   const b = await c.req.json().catch(() => ({}));
