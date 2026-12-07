@@ -41,3 +41,20 @@ export function readSession(token) {
 }
 
 export const newId = (prefix = "") => prefix + crypto.randomBytes(9).toString("base64url").replace(/[-_]/g, "x");
+
+// Password-reset link: valid 30 minutes and only while the password is unchanged (so it works once).
+const fp = (passHash) => crypto.createHash("sha256").update(String(passHash)).digest("base64url").slice(0, 16);
+export function makeResetToken(userId, passHash) {
+  const payload = Buffer.from(JSON.stringify({ r: userId, f: fp(passHash), e: Date.now() + 30 * 60e3 })).toString("base64url");
+  return `${payload}.${sign("reset|" + payload)}`;
+}
+export function readResetToken(token, getPassHash) {
+  const [payload, sig] = String(token || "").split(".");
+  if (!payload || !sig) return null;
+  const want = sign("reset|" + payload);
+  if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return null;
+  try {
+    const { r, f, e } = JSON.parse(Buffer.from(payload, "base64url").toString());
+    return e > Date.now() ? { userId: r, ok: (passHash) => fp(passHash) === f } : null;
+  } catch { return null; }
+}

@@ -6,7 +6,8 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import crypto from "node:crypto";
 import { initDb, q, getBusiness, updateDoc, fixRow } from "./db.js";
-import { hashPassword, checkPassword, makeSession, readSession, newId } from "./auth.js";
+import { sendMail, mailConfigured } from "./mail.js";
+import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
 import { buildSystem, applyDecision, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
@@ -113,6 +114,43 @@ app.post("/api/auth/login", async (c) => {
   const email = String(b.email || "").trim().toLowerCase();
   const u = (await q(`select * from users where email = $1`, [email]))[0];
   if (!u || !checkPassword(String(b.password || ""), u.pass)) return bad(c, "wrong_credentials", 401);
+  startSession(c, u.id);
+  const row = await getBusiness("user", u.id);
+  return c.json(meJson({ id: u.id, email: u.email, name: u.name }, row));
+});
+// "Forgot password": the link goes by email, and also to the owner's Telegram when it is linked.
+// The answer is the same whether or not the account exists.
+const RESET_SUBJ = { ru: "Сброс пароля Réza", fr: "Réinitialisation du mot de passe Réza", de: "Réza-Passwort zurücksetzen", en: "Réza password reset" };
+const RESET_MSG = {
+  ru: (u) => `Сброс пароля Réza. Ссылка действует 30 минут:\n${u}\n\nЕсли это были не вы, просто проигнорируйте.`,
+  fr: (u) => `Réinitialisation du mot de passe Réza. Lien valable 30 minutes :\n${u}\n\nSi ce n'était pas vous, ignorez ce message.`,
+  de: (u) => `Réza-Passwort zurücksetzen. Der Link gilt 30 Minuten:\n${u}\n\nWaren Sie das nicht, ignorieren Sie diese Nachricht.`,
+  en: (u) => `Réza password reset. The link is valid for 30 minutes:\n${u}\n\nIf this wasn't you, just ignore it.`,
+};
+const forgotAt = new Map();
+app.post("/api/auth/forgot", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const email = String(b.email || "").trim().toLowerCase();
+  if (Date.now() - (forgotAt.get(email) || 0) < 60e3) return c.json({ ok: true });
+  forgotAt.set(email, Date.now()); if (forgotAt.size > 5000) forgotAt.clear();
+  const u = (await q(`select * from users where email = $1`, [email]))[0];
+  const row = u && (await getBusiness("user", u.id));
+  if (u && PUBLIC_URL) {
+    const loc = RESET_MSG[row?.locale] ? row.locale : "en";
+    const text = RESET_MSG[loc](`${PUBLIC_URL}/#reset=${makeResetToken(u.id, u.pass)}`);
+    await sendMail(u.email, RESET_SUBJ[loc], text);
+    if (row?.tg_owner_chat) await sendText(row.tg_owner_chat, text);
+  }
+  return c.json({ ok: true });
+});
+app.post("/api/auth/reset", async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const password = String(b.password || "");
+  if (password.length < 6 || password.length > 200) return bad(c, "invalid");
+  const tok = readResetToken(b.token);
+  const u = tok && (await q(`select * from users where id = $1`, [tok.userId]))[0];
+  if (!u || !tok.ok(u.pass)) return bad(c, "reset_expired", 400);
+  await q(`update users set pass = $2 where id = $1`, [u.id, hashPassword(password)]);
   startSession(c, u.id);
   const row = await getBusiness("user", u.id);
   return c.json(meJson({ id: u.id, email: u.email, name: u.name }, row));
@@ -529,6 +567,12 @@ if (process.env.REZA_NO_LISTEN !== "1") {
   await initDb();
   await migrateInstagram();
   await migrateAdmin();
+  // emergency access for the owner of Réza: set ADMIN_NEW_PASSWORD in Render, log in, then delete it
+  if (process.env.ADMIN_NEW_PASSWORD?.length >= 6) {
+    const admins = (process.env.ADMIN_EMAILS || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+    for (const email of admins) await q(`update users set pass = $2 where email = $1`, [email, hashPassword(process.env.ADMIN_NEW_PASSWORD)]);
+    console.warn("[auth] ADMIN_NEW_PASSWORD applied to admin accounts: remove it from the environment now");
+  }
   const port = Number(process.env.PORT || 3000);
   serve({ fetch: app.fetch, port }, () => console.log(`Reza is running on http://localhost:${port}`));
   setInterval(() => runReminders().catch((e) => console.error("[reminders]", e)), 30 * 60e3).unref();

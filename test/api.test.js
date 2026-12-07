@@ -7,11 +7,12 @@ import http from "node:http";
 import crypto from "node:crypto";
 
 // A stand-in for the Instagram / Graph API so the Instagram flow runs offline.
-const IG_PORT = 3997, IG_SECRET = "igsecret", igSent = [];
+const IG_PORT = 3997, IG_SECRET = "igsecret", igSent = [], mails = [];
 const igMock = http.createServer((req, res) => {
   let body = ""; req.on("data", (c) => (body += c));
   req.on("end", () => {
     const u = new URL(req.url, "http://x"), out = (j) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(j)); };
+    if (u.pathname === "/v3/smtp/email") { mails.push({ key: req.headers["api-key"], ...JSON.parse(body) }); return out({ messageId: "m" + mails.length }); }
     if (u.pathname === "/v27.0/oauth/access_token") return out(u.searchParams.get("code") === "good" && u.searchParams.get("client_secret") === IG_SECRET
       ? { access_token: "long", token_type: "bearer" }
       : { error: { message: "bad code" } });
@@ -89,7 +90,7 @@ before(async () => {
   await new Promise((r) => igMock.listen(IG_PORT, r));
   await new Promise((r) => stMock.listen(ST_PORT, r));
   proc = spawn("node", ["src/server.js"], { env: { ...process.env, PORT: String(PORT), PGLITE_DIR: DB, REZA_FAKE_AI: "1", CRON_SECRET: "k", DATABASE_URL: process.env.TEST_DATABASE_URL || "", PGSSL: "disable", TELEGRAM_BOT_TOKEN: "", PUBLIC_URL: BASE,
-    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", INSTAGRAM_CONFIG_ID: "cfg9", INSTAGRAM_OPEN: "1", IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
+    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", INSTAGRAM_CONFIG_ID: "cfg9", INSTAGRAM_OPEN: "1", BREVO_API_KEY: "bk", MAIL_FROM: "hello@reza.test", MAIL_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
     ADMIN_EMAILS: "boss@test.dev", STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: ST_HOOK, STRIPE_API_BASE: `http://localhost:${ST_PORT}` }, stdio: "inherit" });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + "/api/health")).ok) return; } catch {} await wait(250); }
   throw new Error("server did not start");
@@ -133,6 +134,28 @@ test("wrong password is rejected, right one logs in", async () => {
   assert.equal((await call("/api/auth/login", { method: "POST", body: { email: "anna@test.dev", password: "nope" } })).status, 401);
   assert.equal((await call("/api/auth/login", { method: "POST", body: { email: "anna@test.dev", password: "secret1" } })).status, 200);
   assert.ok(cookie && cookie !== saved);
+});
+
+test("forgotten password: a one-time link by email sets a new one", async () => {
+  const saved = cookie; cookie = "";
+  assert.equal((await call("/api/auth/signup", { method: "POST", body: { name: "Rita", email: "rita@test.dev", password: "secret1", sphere: "beauty", locale: "fr", doc } })).status, 200);
+  cookie = "";
+  assert.equal((await call("/api/auth/forgot", { method: "POST", body: { email: "nobody@test.dev" } })).status, 200, "same answer for unknown accounts");
+  assert.equal(mails.length, 0);
+  assert.equal((await call("/api/auth/forgot", { method: "POST", body: { email: "rita@test.dev" } })).status, 200);
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].key, "bk"); assert.equal(mails[0].to[0].email, "rita@test.dev"); assert.match(mails[0].subject, /mot de passe Réza/, "in the language of the business");
+  const token = mails[0].textContent.match(/#reset=([\w.-]+)/)[1];
+  assert.equal((await call("/api/auth/reset", { method: "POST", body: { token: token + "x", password: "newpass1" } })).status, 400, "forged link");
+  const r = await call("/api/auth/reset", { method: "POST", body: { token, password: "newpass1" } });
+  assert.equal(r.status, 200); assert.equal(r.json.user.email, "rita@test.dev");
+  assert.equal((await call("/api/auth/reset", { method: "POST", body: { token, password: "again12" } })).status, 400, "the link works once");
+  cookie = "";
+  assert.equal((await call("/api/auth/login", { method: "POST", body: { email: "rita@test.dev", password: "secret1" } })).status, 401);
+  assert.equal((await call("/api/auth/login", { method: "POST", body: { email: "rita@test.dev", password: "newpass1" } })).status, 200);
+  await call("/api/auth/forgot", { method: "POST", body: { email: "rita@test.dev" } }); // rate-limited: no second mail within a minute
+  assert.equal(mails.length, 1);
+  cookie = saved;
 });
 
 test("dashboard saves settings and keeps server-only fields", async () => {
