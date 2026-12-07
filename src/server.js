@@ -131,7 +131,8 @@ const forgotAt = new Map();
 app.post("/api/auth/forgot", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const email = String(b.email || "").trim().toLowerCase();
-  if (Date.now() - (forgotAt.get(email) || 0) < 60e3) return c.json({ ok: true });
+  const mail = mailConfigured(); // not tied to the account, safe to tell
+  if (Date.now() - (forgotAt.get(email) || 0) < 60e3) return c.json({ ok: true, mail, wait: true });
   forgotAt.set(email, Date.now()); if (forgotAt.size > 5000) forgotAt.clear();
   const u = (await q(`select * from users where email = $1`, [email]))[0];
   const row = u && (await getBusiness("user", u.id));
@@ -141,7 +142,7 @@ app.post("/api/auth/forgot", async (c) => {
     await sendMail(u.email, RESET_SUBJ[loc], text);
     if (row?.tg_owner_chat) await sendText(row.tg_owner_chat, text);
   }
-  return c.json({ ok: true });
+  return c.json({ ok: true, mail });
 });
 app.post("/api/auth/reset", async (c) => {
   const b = await c.req.json().catch(() => ({}));
