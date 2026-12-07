@@ -55,8 +55,9 @@ const stHook = (event, secret = ST_HOOK) => {
   const sig = crypto.createHmac("sha256", secret).update(`${ts}.${raw}`).digest("hex");
   return fetch(BASE + "/api/stripe/webhook", { method: "POST", headers: { "content-type": "application/json", "stripe-signature": `t=${ts},v1=${sig}` }, body: raw });
 };
-const igHook = (messaging) => {
-  const raw = JSON.stringify({ object: "instagram", entry: [{ id: "1784", time: Date.now(), messaging }] });
+const igHook = (messaging, asChanges = false) => {
+  const entry = asChanges ? { id: "1784", time: Date.now(), changes: messaging.map((value) => ({ field: "messages", value })) } : { id: "1784", time: Date.now(), messaging };
+  const raw = JSON.stringify({ object: "instagram", entry: [entry] });
   const sig = "sha256=" + crypto.createHmac("sha256", IG_SECRET).update(raw).digest("hex");
   return fetch(BASE + "/api/instagram/webhook", { method: "POST", headers: { "content-type": "application/json", "x-hub-signature-256": sig }, body: raw });
 };
@@ -323,6 +324,11 @@ test("Instagram: one-button login, webhook checks, AI answers in Direct, owner t
   assert.equal(c.msgs.filter((m) => m.from === "client").length, 1, "duplicate delivery ignored");
   assert.ok(c.msgs.some((m) => m.from === "bot"));
   assert.equal(c.human, false, "own echo is not a takeover");
+  // the same event can also arrive in the "changes" format
+  await igHook([{ sender: { id: "5151" }, recipient: { id: "1784" }, timestamp: String(Date.now()), message: { mid: "m_ch", text: "hi there" } }], true);
+  for (let i = 0; i < 20 && igSent.length < 2; i++) await wait(150);
+  assert.equal(igSent.length, 2, "reply to a message delivered as changes");
+  assert.equal(igSent[1].recipient.id, "5151");
 
   // the owner answers from the Instagram app → AI pauses in this chat
   await igHook([{ sender: { id: "1784" }, recipient: { id: "4242" }, timestamp: Date.now(), message: { mid: "m_owner", text: "I will answer", is_echo: true } }]);
@@ -332,7 +338,7 @@ test("Instagram: one-button login, webhook checks, AI answers in Direct, owner t
   st = await call("/api/state");
   c = st.json.doc.convos.find((x) => x.id === "ig4242");
   assert.equal(c.human, true);
-  assert.equal(igSent.length, 1, "AI silent after takeover");
+  assert.equal(igSent.length, 2, "AI silent after takeover");
 
   // a reply from the Reza dashboard goes to Direct
   assert.equal((await call("/api/convos/ig4242/reply", { method: "POST", body: { text: "See you!" } })).status, 200);

@@ -128,7 +128,9 @@ export async function handleWebhook(payload) {
   if (payload?.object !== "instagram") return;
   for (const entry of payload.entry || []) {
     const igId = String(entry.id);
-    for (const ev of entry.messaging || []) {
+    // Meta sends Direct messages as entry.messaging[]; some setups (and the dashboard test) use entry.changes[]
+    const events = [...(entry.messaging || []), ...(entry.changes || []).filter((ch) => ch.field === "messages" && ch.value).map((ch) => ch.value)];
+    for (const ev of events) {
       const m = ev.message;
       if (!m || typeof m.text !== "string" || m.is_deleted || m.is_unsupported) continue;
       if (m.mid && seenMids.has(m.mid)) continue; // Meta retries deliveries
