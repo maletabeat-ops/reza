@@ -86,12 +86,26 @@ export async function disconnectAccount(businessId) {
 
 // Messages this server sent: Instagram echoes them back and they must not count as the owner typing.
 const sentMids = new Set(), seenMids = new Set();
+const pendingOut = new Map(); // "igId:recipient" → texts being sent right now (the echo can arrive before the send returns)
+const outKey = (igId, to) => `${igId}:${to}`;
+const norm = (t) => String(t || "").replace(/\s+/g, " ").trim().slice(0, 300);
+function isOurEcho(igId, to, mid, text) {
+  if (sentMids.has(mid)) return true;
+  const list = pendingOut.get(outKey(igId, to)) || [];
+  const i = list.findIndex((x) => x.text === norm(text) && Date.now() - x.ts < 120e3);
+  if (i < 0) return false;
+  list.splice(i, 1); return true;
+}
 const remember = (set, id) => { if (!id) return; set.add(id); if (set.size > 2000) set.delete(set.values().next().value); };
 
 export async function igSend(igId, recipient, text) {
   const acc = (await q(`select * from ig_accounts where ig_id = $1`, [String(igId)]))[0];
   if (!acc) return null;
-  const body = { recipient: { id: String(recipient) }, message: { text: truncateBytes(text, 1000) } };
+  const msg = truncateBytes(text, 1000);
+  const body = { recipient: { id: String(recipient) }, message: { text: msg } };
+  const k = outKey(acc.ig_id, recipient), list = (pendingOut.get(k) || []).filter((x) => Date.now() - x.ts < 120e3);
+  list.push({ text: norm(msg), ts: Date.now() }); pendingOut.set(k, list);
+  if (pendingOut.size > 2000) pendingOut.delete(pendingOut.keys().next().value);
   try {
     const r = await fetch(`${GRAPH}/${acc.ig_id}/messages`, { method: "POST", headers: { authorization: `Bearer ${open(acc.token)}`, "content-type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json();
@@ -136,7 +150,7 @@ export async function handleWebhook(payload) {
       if (m.mid && seenMids.has(m.mid)) continue; // Meta retries deliveries
       remember(seenMids, m.mid);
       const echo = !!m.is_echo;
-      if (echo && sentMids.has(m.mid)) continue; // our own AI reply
+      if (echo && isOurEcho(String((ev.sender?.id) || igId), String(ev.recipient?.id), m.mid, m.text)) continue; // our own AI reply
       const client = String(echo ? ev.recipient?.id : ev.sender?.id);
       const ours = String((echo ? ev.sender?.id : ev.recipient?.id) || igId);
       const key = ours + ":" + client;

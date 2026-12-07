@@ -9,6 +9,17 @@ import { isLocked, isBlocked, rewardActivation } from "./access.js";
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
 
+// The language a client writes in, for the fixed (non-AI) replies; falls back to the business language.
+export function guessLang(text, fallback) {
+  const t = ` ${String(text || "").toLowerCase()} `;
+  if (/[іїєґ]/.test(t)) return fallback; // Ukrainian: no Ukrainian texts yet, keep the business language
+  if (/[а-яё]/.test(t)) return "ru";
+  if (/[äöüß]|\b(hallo|guten|termin|bitte|ich|möchte|danke)\b/.test(t)) return "de";
+  if (/[éèêàçùœ]|\b(bonjour|salut|bonsoir|rendez|merci|je|vous|est-ce|possible)\b/.test(t)) return "fr";
+  if (/\b(hello|hi|hey|appointment|book|booking|price|prices|can i|could i|thanks|please)\b/.test(t)) return "en";
+  return fallback;
+}
+
 // Without an AI key Reza still answers: services, prices, the next free times and the online booking link.
 export function basicReply(doc, row, locale, { noLink = false } = {}) {
   const cur = doc.biz.cur || "";
@@ -188,11 +199,12 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
     if (decision.failed) {
       c.status = "waiting"; c.read = false;
       d.alerts.push({ id: uid(), type: "handoff", name: c.name, ts: Date.now(), convo: c.id });
-      let reply = T.wait_owner;
+      let reply = tx(guessLang(text, locale)).wait_owner;
       if (!aiConfigured()) { // basic mode: full info once a day per chat, then a short acknowledgement
         const fresh = !c.basicTs || Date.now() - c.basicTs > 20 * 3600e3;
         const ack = !fresh && (!c.ackTs || Date.now() - c.ackTs > 20 * 3600e3);
-        reply = fresh ? basicReply(d, row, locale, { noLink: ch === "WEB" }) : ack ? T.basic_more : "";
+        const cl = guessLang(text, locale); // answer the client in the language they wrote in
+        reply = fresh ? basicReply(d, row, cl, { noLink: ch === "WEB" }) : ack ? tx(cl).basic_more : "";
         if (fresh) { c.basicTs = Date.now(); c.ackTs = 0; } else if (ack) c.ackTs = Date.now();
       }
       out = { reply, notify: [T.n_wait(c.name, text.slice(0, 120))] };

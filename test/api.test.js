@@ -329,6 +329,10 @@ test("Instagram: one-button login, webhook checks, AI answers in Direct, owner t
   for (let i = 0; i < 20 && igSent.length < 2; i++) await wait(150);
   assert.equal(igSent.length, 2, "reply to a message delivered as changes");
   assert.equal(igSent[1].recipient.id, "5151");
+  // its echo may carry an id we have not seen yet (it arrives before the send returns): matched by text, no takeover
+  await igHook([{ sender: { id: "1784" }, recipient: { id: "5151" }, timestamp: Date.now(), message: { mid: "m_unknown", text: igSent[1].message.text, is_echo: true } }]);
+  await wait(300);
+  assert.equal((await call("/api/state")).json.doc.convos.find((x) => x.id === "ig5151").human, false, "own echo with an unknown id is not a takeover");
 
   // the owner answers from the Instagram app → AI pauses in this chat
   await igHook([{ sender: { id: "1784" }, recipient: { id: "4242" }, timestamp: Date.now(), message: { mid: "m_owner", text: "I will answer", is_echo: true } }]);
