@@ -493,6 +493,11 @@ button.is-soon{cursor:default}
 .chart .bar{fill:var(--accent);transition:opacity .2s}
 .chart .bar.dim{fill:var(--accent);opacity:.35}
 .chart .hit{fill:transparent;cursor:crosshair}
+.tbl tr.row-link{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tbl tr.row-link:hover td,.tbl tr.row-link:active td{background:var(--surface-2)}
+svg:has([data-tip]){touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+svg rect[data-tip].on{fill:color-mix(in srgb,var(--accent) 14%,transparent)!important}
+.bl.on .track i{filter:brightness(1.15)}
 .chart .hit:hover+.bar,.chart g.b:hover .bar{opacity:1;filter:brightness(1.08)}
 .viz-tip{position:fixed;z-index:80;pointer-events:none;background:var(--text);color:var(--bg);padding:7px 10px;border-radius:10px;font-size:12.5px;font-weight:700;box-shadow:var(--sh-2);transform:translate(-50%,calc(-100% - 12px));white-space:nowrap}
 .viz-tip small{display:block;font-weight:600;opacity:.7;font-size:11px}
@@ -945,6 +950,7 @@ h3{font-weight:750}
   .mtop{display:flex;position:sticky;top:env(safe-area-inset-top,0px);z-index:30;align-items:center;gap:10px;height:56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
   .mtop b{font-size:17px;font-weight:800;margin-right:auto;letter-spacing:-.02em}
   .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(16px);border-top:1px solid var(--line);padding:6px max(6px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px))}
+  .tabbar::after{content:"";position:absolute;left:0;right:0;top:100%;height:140px;background:var(--surface);pointer-events:none}
   .tabbar button{display:grid;justify-items:center;gap:3px;padding:6px 0;border-radius:12px;font-size:10.5px;font-weight:700;color:var(--muted);position:relative}
   .tabbar button .svg{width:22px;height:22px}
   .tabbar button[aria-current="page"]{color:var(--text)}
@@ -1197,7 +1203,7 @@ ru:{
  c_rate:"Слишком много сообщений подряд. Подождите минуту.",c_err:"Не удалось получить ответ. Отправьте ещё раз.",c_fallback:"ИИ недоступен в этом просмотре: включён упрощённый демо-режим.",c_consent:"Если появится окно с разрешением, разрешите странице использовать Claude: это «мозг» ИИ-сотрудника.",c_waiting:"Владелец смотрит черновик…",
  l_asked:"Клиент: ",l_booked:"Запись создана",l_request:"Заявка создана",l_remind:"Напоминание на",l_handoff:"Передано владельцу: ИИ не выдумывает",l_ignore:"Личное сообщение: ИИ промолчал",l_cancel:"Запись отменена",l_taken:"Окно занято, ИИ предложил другие",l_confirm:"Клиент подтвердил визит",l_return:"ИИ предложил повторную запись",l_reminder_sent:"Напоминание отправлено",l_draft:"Черновик ждёт вашего одобрения",l_skip:"Вы ответите сами",
  qr_owner:{ru:["Сейчас посмотрю и отвечу 🙏","Спасибо, до встречи!","Перезвоню вам через 5 минут."],fr:["Je regarde et je reviens vers vous très vite 🙏","Merci beaucoup, à bientôt !","Je vous appelle dans 5 minutes."],de:["Ich schaue nach und melde mich gleich 🙏","Vielen Dank, bis bald!","Ich rufe Sie in 5 Minuten an."]},
- cl_t:"Клиенты",cl_sub:"Все, кто писал вам через подключённые каналы.",cl_name:"Клиент",cl_ch:"Канал",cl_last:"Последний контакт",cl_visits:"Визиты",cl_spent:"Сумма",cl_status:"Статус",cl_open:"Открыть чат",cl_count:(n)=>`${n} клиентов`,cl_vip:"Постоянный",cl_new:"Новый",cl_contact:"Личный контакт",
+ cl_t:"Клиенты",cl_sub:"Все, кто писал вам через подключённые каналы.",cl_name:"Клиент",cl_ch:"Канал",cl_last:"Последний контакт",cl_visits:"Визиты",cl_spent:"Сумма",cl_status:"Статус",cl_open:"Открыть чат",cl_count:(n)=>`${n} ${n%10===1&&n%100!==11?"клиент":[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?"клиента":"клиентов"}`,cl_vip:"Постоянный",cl_new:"Новый",cl_contact:"Личный контакт",
  rq_t_b:"Записи",rq_t_r:"Заявки",rq_sub_b:"Календарь записей, которые сделал ИИ. Подтверждайте и отменяйте в один клик.",rq_sub_r:"Заявки, которые ИИ собрал из переписки: что случилось, где и насколько срочно.",
  stg_new:"Новые",stg_progress:"В работе",stg_done:"Готово",next:"Дальше",prev:"Назад",confirm:"Подтвердить",cancel:"Отменить",any_urg:"Вся срочность",
  urg:{high:"Срочно",normal:"Обычная",low:"Не срочно"},p_new:"Новая",p_ok:"Подтверждена",p_wait:"Ждёт ответа",p_ex:"Пример",from_chat:"из чата",day_empty:"В этот день записей нет",
@@ -1212,7 +1218,7 @@ ru:{
  int_t:"Интеграции",int_sub:"Каналы, где ИИ общается с клиентами, и сервисы, куда он передаёт данные.",connect:"Подключить",connected:"Подключено",disconnect:"Отключить",connecting:"Подключаем…",int_note:"В прототипе подключение условное. В рабочей версии WhatsApp подключается через официальный WhatsApp Business API.",
  int_d:{whatsapp:"Главный канал. ИИ отвечает клиентам в вашем WhatsApp Business.",instagram:"Ответы в Direct: вопросы о ценах, запись из сторис.",telegram:"Бот или бизнес-аккаунт Telegram. Популярно в СНГ.",google:"Записи сразу попадают в ваш календарь.",stripe:"Предоплата при записи и оплата подписки.",email:"Копии важных уведомлений на почту."},
  int_c:{whatsapp:"Канал",instagram:"Канал",telegram:"Канал",google:"Календарь",stripe:"Платежи",email:"Уведомления"},
- an_t:"Аналитика",an_sub:"Последние 14 дней. Демо-данные плюс то, что вы создаёте в чате.",an_conv:"Диалоги по дням",an_resp:"Время ответа, секунды",an_funnel:"Воронка",f1:"Диалоги",f2_b:"Записи",f2_r:"Заявки",f3:"Подтверждено",an_ch:"Каналы",an_topics:"О чём спрашивают",an_saved:"Сэкономлено вашего времени",an_hours:"часов за 14 дней",an_total:"всего диалогов",
+ an_t:"Аналитика",an_sub:"Последние 14 дней. Демо-данные плюс то, что вы создаёте в чате.",an_sub_real:"Последние 14 дней, по вашим настоящим чатам.",an_conv:"Диалоги по дням",an_resp:"Время ответа, секунды",an_funnel:"Воронка",f1:"Диалоги",f2_b:"Записи",f2_r:"Заявки",f3:"Подтверждено",an_ch:"Каналы",an_topics:"О чём спрашивают",an_saved:"Сэкономлено вашего времени",an_hours:"часов за 14 дней",an_total:"всего диалогов",
  topics:["Свободное время","Цены","Адрес и часы","Перенос и отмена","Другое"],
  pf_t:"Профиль",pf_sub:"Ваш аккаунт и тариф.",pf_name:"Имя",pf_email:"Электронная почта",pf_role:"Владелец",pf_save:"Сохранить",saved:"Сохранено",plan_t:"Тариф Pro · пробный период",plan_left:"Осталось 9 дней из 14",plan_use:"Диалогов использовано",plan_pick:"Выбрать тариф",logout:"Выйти",
  set_t:"Настройки",set_sub:"Язык, сфера бизнеса, тема и уведомления.",lang_t:"Язык интерфейса",vert_t:"Сфера бизнеса",vert_p:"Меняет демо-бизнес, логику ИИ и данные.",theme_t:"Тема",th_sys:"Системная",th_light:"Светлая",th_dark:"Тёмная",notif_t:"Уведомления",nn1:"Новая запись или заявка",nn2:"Клиент ждёт вашего ответа",nn3:"Личное сообщение (ИИ промолчал)",demo_t:"Демо-данные",demo_p:"Вернуть данные этой сферы к исходным.",reset:"Сбросить демо",reset_q:"Нажмите ещё раз для сброса",reset_done:"Демо сброшено",
@@ -1278,7 +1284,7 @@ fr:{
  c_rate:"Trop de messages d'affilée. Attendez une minute.",c_err:"Pas de réponse. Renvoyez le message.",c_fallback:"L'IA n'est pas disponible ici : mode démo simplifié.",c_consent:"Si une fenêtre d'autorisation s'affiche, autorisez la page à utiliser Claude : c'est le « cerveau » de l'employé IA.",c_waiting:"Le patron relit le brouillon…",
  l_asked:"Client : ",l_booked:"Rendez-vous créé",l_request:"Demande créée",l_remind:"Rappel prévu",l_handoff:"Transmis au patron : l'IA n'invente rien",l_ignore:"Message perso : l'IA se tait",l_cancel:"Rendez-vous annulé",l_taken:"Créneau pris, l'IA en propose d'autres",l_confirm:"Le client a confirmé",l_return:"L'IA propose un nouveau rendez-vous",l_reminder_sent:"Rappel envoyé",l_draft:"Brouillon en attente de validation",l_skip:"Vous répondez vous-même",
  qr_owner:{fr:["Je regarde et je reviens vers vous très vite 🙏","Merci beaucoup, à bientôt !","Je vous appelle dans 5 minutes."],de:["Ich schaue nach und melde mich gleich 🙏","Vielen Dank, bis bald!","Ich rufe Sie in 5 Minuten an."]},
- cl_t:"Clients",cl_sub:"Toutes les personnes qui vous ont écrit sur vos canaux.",cl_name:"Client",cl_ch:"Canal",cl_last:"Dernier contact",cl_visits:"Visites",cl_spent:"Montant",cl_status:"Statut",cl_open:"Ouvrir le chat",cl_count:(n)=>`${n} clients`,cl_vip:"Fidèle",cl_new:"Nouveau",cl_contact:"Contact perso",
+ cl_t:"Clients",cl_sub:"Toutes les personnes qui vous ont écrit sur vos canaux.",cl_name:"Client",cl_ch:"Canal",cl_last:"Dernier contact",cl_visits:"Visites",cl_spent:"Montant",cl_status:"Statut",cl_open:"Ouvrir le chat",cl_count:(n)=>`${n} client${n>1?"s":""}`,cl_vip:"Fidèle",cl_new:"Nouveau",cl_contact:"Contact perso",
  rq_t_b:"Rendez-vous",rq_t_r:"Demandes",rq_sub_b:"L'agenda des rendez-vous pris par l'IA. Confirmez ou annulez en un clic.",rq_sub_r:"Les demandes que l'IA a tirées des conversations : quoi, où, à quel point c'est urgent.",
  stg_new:"Nouvelles",stg_progress:"En cours",stg_done:"Terminées",next:"Suivant",prev:"Retour",confirm:"Confirmer",cancel:"Annuler",any_urg:"Toute urgence",
  urg:{high:"Urgent",normal:"Normal",low:"Pas urgent"},p_new:"Nouveau",p_ok:"Confirmé",p_wait:"En attente",p_ex:"Exemple",from_chat:"via le chat",day_empty:"Aucun rendez-vous ce jour-là",
@@ -1293,7 +1299,7 @@ fr:{
  int_t:"Intégrations",int_sub:"Les canaux où l'IA parle à vos clients et les services où elle envoie les données.",connect:"Connecter",connected:"Connecté",disconnect:"Déconnecter",connecting:"Connexion…",int_note:"Dans le prototype, la connexion est simulée. En production, WhatsApp passe par l'API officielle WhatsApp Business.",
  int_d:{whatsapp:"Canal principal. L'IA répond sur votre WhatsApp Business.",instagram:"Réponses en DM : prix, réservations depuis les stories.",telegram:"Bot ou compte pro Telegram.",google:"Les rendez-vous arrivent directement dans votre agenda.",stripe:"Acompte à la réservation et paiement de l'abonnement.",email:"Copie des notifications importantes par e-mail."},
  int_c:{whatsapp:"Canal",instagram:"Canal",telegram:"Canal",google:"Agenda",stripe:"Paiements",email:"Notifications"},
- an_t:"Statistiques",an_sub:"14 derniers jours. Données de démo plus ce que vous créez dans le chat.",an_conv:"Conversations par jour",an_resp:"Temps de réponse, secondes",an_funnel:"Entonnoir",f1:"Conversations",f2_b:"Rendez-vous",f2_r:"Demandes",f3:"Confirmés",an_ch:"Canaux",an_topics:"Sujets fréquents",an_saved:"Temps gagné",an_hours:"heures sur 14 jours",an_total:"conversations au total",
+ an_t:"Statistiques",an_sub:"14 derniers jours. Données de démo plus ce que vous créez dans le chat.",an_sub_real:"14 derniers jours, d'après vos vraies conversations.",an_conv:"Conversations par jour",an_resp:"Temps de réponse, secondes",an_funnel:"Entonnoir",f1:"Conversations",f2_b:"Rendez-vous",f2_r:"Demandes",f3:"Confirmés",an_ch:"Canaux",an_topics:"Sujets fréquents",an_saved:"Temps gagné",an_hours:"heures sur 14 jours",an_total:"conversations au total",
  topics:["Disponibilités","Prix","Adresse et horaires","Report et annulation","Autre"],
  pf_t:"Profil",pf_sub:"Votre compte et votre formule.",pf_name:"Nom",pf_email:"E-mail",pf_role:"Propriétaire",pf_save:"Enregistrer",saved:"Enregistré",plan_t:"Formule Pro · essai gratuit",plan_left:"Encore 9 jours sur 14",plan_use:"Conversations utilisées",plan_pick:"Choisir une formule",logout:"Se déconnecter",
  set_t:"Paramètres",set_sub:"Langue, métier, thème et notifications.",lang_t:"Langue de l'interface",vert_t:"Métier",vert_p:"Change l'entreprise de démo, la logique de l'IA et les données.",theme_t:"Thème",th_sys:"Système",th_light:"Clair",th_dark:"Sombre",notif_t:"Notifications",nn1:"Nouveau rendez-vous ou demande",nn2:"Un client attend votre réponse",nn3:"Message perso (l'IA s'est tue)",demo_t:"Données de démo",demo_p:"Remettre les données de ce métier à zéro.",reset:"Réinitialiser",reset_q:"Cliquez encore pour réinitialiser",reset_done:"Démo réinitialisée",
@@ -1359,7 +1365,7 @@ de:{
  c_rate:"Zu viele Nachrichten. Warten Sie eine Minute.",c_err:"Keine Antwort. Bitte erneut senden.",c_fallback:"Die KI ist hier nicht verfügbar: vereinfachter Demo-Modus.",c_consent:"Wenn ein Erlaubnisfenster erscheint, erlauben Sie der Seite Claude zu nutzen: das ist das „Gehirn“ des KI-Mitarbeiters.",c_waiting:"Der Inhaber prüft den Entwurf…",
  l_asked:"Kunde: ",l_booked:"Termin erstellt",l_request:"Auftrag erstellt",l_remind:"Erinnerung am",l_handoff:"An Inhaber übergeben: die KI erfindet nichts",l_ignore:"Private Nachricht: KI schweigt",l_cancel:"Termin storniert",l_taken:"Zeit vergeben, KI schlägt andere vor",l_confirm:"Kunde hat bestätigt",l_return:"KI schlägt neuen Termin vor",l_reminder_sent:"Erinnerung gesendet",l_draft:"Entwurf wartet auf Freigabe",l_skip:"Sie antworten selbst",
  qr_owner:{fr:["Je regarde et je reviens vers vous très vite 🙏","Merci beaucoup, à bientôt !","Je vous appelle dans 5 minutes."],de:["Ich schaue nach und melde mich gleich 🙏","Vielen Dank, bis bald!","Ich rufe Sie in 5 Minuten an."]},
- cl_t:"Kunden",cl_sub:"Alle, die Ihnen über verbundene Kanäle geschrieben haben.",cl_name:"Kunde",cl_ch:"Kanal",cl_last:"Letzter Kontakt",cl_visits:"Besuche",cl_spent:"Umsatz",cl_status:"Status",cl_open:"Chat öffnen",cl_count:(n)=>`${n} Kunden`,cl_vip:"Stammkunde",cl_new:"Neu",cl_contact:"Privatkontakt",
+ cl_t:"Kunden",cl_sub:"Alle, die Ihnen über verbundene Kanäle geschrieben haben.",cl_name:"Kunde",cl_ch:"Kanal",cl_last:"Letzter Kontakt",cl_visits:"Besuche",cl_spent:"Umsatz",cl_status:"Status",cl_open:"Chat öffnen",cl_count:(n)=>`${n} ${n===1?"Kunde":"Kunden"}`,cl_vip:"Stammkunde",cl_new:"Neu",cl_contact:"Privatkontakt",
  rq_t_b:"Termine",rq_t_r:"Aufträge",rq_sub_b:"Der Kalender der Termine, die die KI vergeben hat. Bestätigen oder absagen mit einem Klick.",rq_sub_r:"Aufträge, die die KI aus den Gesprächen erstellt hat: was, wo und wie dringend.",
  stg_new:"Neu",stg_progress:"In Arbeit",stg_done:"Erledigt",next:"Weiter",prev:"Zurück",confirm:"Bestätigen",cancel:"Absagen",any_urg:"Jede Dringlichkeit",
  urg:{high:"Dringend",normal:"Normal",low:"Nicht dringend"},p_new:"Neu",p_ok:"Bestätigt",p_wait:"Wartet",p_ex:"Beispiel",from_chat:"aus dem Chat",day_empty:"An diesem Tag keine Termine",
@@ -1374,7 +1380,7 @@ de:{
  int_t:"Integrationen",int_sub:"Kanäle, in denen die KI mit Kunden spricht, und Dienste, an die sie Daten übergibt.",connect:"Verbinden",connected:"Verbunden",disconnect:"Trennen",connecting:"Verbinde…",int_note:"Im Prototyp ist die Verbindung simuliert. In der echten Version läuft WhatsApp über die offizielle WhatsApp Business API.",
  int_d:{whatsapp:"Hauptkanal. Die KI antwortet in Ihrem WhatsApp Business.",instagram:"Antworten im Direct: Preise, Buchungen aus Stories.",telegram:"Telegram-Bot oder Geschäftskonto.",google:"Termine landen direkt in Ihrem Kalender.",stripe:"Anzahlung bei Buchung und Abo-Zahlung.",email:"Kopie wichtiger Benachrichtigungen per E-Mail."},
  int_c:{whatsapp:"Kanal",instagram:"Kanal",telegram:"Kanal",google:"Kalender",stripe:"Zahlungen",email:"Benachrichtigungen"},
- an_t:"Analysen",an_sub:"Letzte 14 Tage. Demodaten plus das, was Sie im Chat erstellen.",an_conv:"Gespräche pro Tag",an_resp:"Antwortzeit, Sekunden",an_funnel:"Trichter",f1:"Gespräche",f2_b:"Termine",f2_r:"Aufträge",f3:"Bestätigt",an_ch:"Kanäle",an_topics:"Häufige Themen",an_saved:"Gesparte Zeit",an_hours:"Stunden in 14 Tagen",an_total:"Gespräche insgesamt",
+ an_t:"Analysen",an_sub:"Letzte 14 Tage. Demodaten plus das, was Sie im Chat erstellen.",an_sub_real:"Letzte 14 Tage, aus Ihren echten Chats.",an_conv:"Gespräche pro Tag",an_resp:"Antwortzeit, Sekunden",an_funnel:"Trichter",f1:"Gespräche",f2_b:"Termine",f2_r:"Aufträge",f3:"Bestätigt",an_ch:"Kanäle",an_topics:"Häufige Themen",an_saved:"Gesparte Zeit",an_hours:"Stunden in 14 Tagen",an_total:"Gespräche insgesamt",
  topics:["Freie Termine","Preise","Adresse und Zeiten","Verschieben und Absagen","Sonstiges"],
  pf_t:"Profil",pf_sub:"Ihr Konto und Ihr Tarif.",pf_name:"Name",pf_email:"E-Mail",pf_role:"Inhaber",pf_save:"Speichern",saved:"Gespeichert",plan_t:"Tarif Pro · Testphase",plan_left:"Noch 9 von 14 Tagen",plan_use:"Gespräche verbraucht",plan_pick:"Tarif wählen",logout:"Abmelden",
  set_t:"Einstellungen",set_sub:"Sprache, Branche, Design und Benachrichtigungen.",lang_t:"Sprache der Oberfläche",vert_t:"Branche",vert_p:"Ändert Demo-Betrieb, KI-Logik und Daten.",theme_t:"Design",th_sys:"System",th_light:"Hell",th_dark:"Dunkel",notif_t:"Benachrichtigungen",nn1:"Neuer Termin oder Auftrag",nn2:"Kunde wartet auf Antwort",nn3:"Private Nachricht (KI hat geschwiegen)",demo_t:"Demodaten",demo_p:"Daten dieser Branche zurücksetzen.",reset:"Zurücksetzen",reset_q:"Nochmals klicken zum Zurücksetzen",reset_done:"Demo zurückgesetzt",
@@ -1440,7 +1446,7 @@ en:{
  c_rate:"Too many messages in a row. Wait a minute.",c_err:"No reply. Send the message again.",c_fallback:"The AI isn't available here: simplified demo mode.",c_consent:"If a permission window appears, allow the page to use Claude: it's the “brain” of the AI employee.",c_waiting:"The owner is reviewing the draft…",
  l_asked:"Client: ",l_booked:"Appointment created",l_request:"Request created",l_remind:"Reminder scheduled",l_handoff:"Passed to the owner: the AI makes nothing up",l_ignore:"Personal message: the AI stays quiet",l_cancel:"Appointment cancelled",l_taken:"Slot taken, the AI offers others",l_confirm:"The client confirmed",l_return:"The AI offers a new appointment",l_reminder_sent:"Reminder sent",l_draft:"Draft waiting for approval",l_skip:"You reply yourself",
  qr_owner:{en:["I'll check and get back to you very soon 🙏","Thank you so much, see you soon!","I'll call you in 5 minutes."]},
- cl_t:"Clients",cl_sub:"Everyone who has written to you on your channels.",cl_name:"Client",cl_ch:"Channel",cl_last:"Last contact",cl_visits:"Visits",cl_spent:"Amount",cl_status:"Status",cl_open:"Open chat",cl_count:(n)=>`${n} clients`,cl_vip:"Regular",cl_new:"New",cl_contact:"Personal contact",
+ cl_t:"Clients",cl_sub:"Everyone who has written to you on your channels.",cl_name:"Client",cl_ch:"Channel",cl_last:"Last contact",cl_visits:"Visits",cl_spent:"Amount",cl_status:"Status",cl_open:"Open chat",cl_count:(n)=>`${n} client${n>1?"s":""}`,cl_vip:"Regular",cl_new:"New",cl_contact:"Personal contact",
  rq_t_b:"Appointments",rq_t_r:"Requests",rq_sub_b:"The calendar of appointments booked by the AI. Confirm or cancel in one click.",rq_sub_r:"The requests the AI pulled from conversations: what, where, how urgent.",
  stg_new:"New",stg_progress:"In progress",stg_done:"Done",next:"Next",prev:"Back",confirm:"Confirm",cancel:"Cancel",any_urg:"Any urgency",
  urg:{high:"Urgent",normal:"Normal",low:"Not urgent"},p_new:"New",p_ok:"Confirmed",p_wait:"Pending",p_ex:"Example",from_chat:"via chat",day_empty:"No appointments that day",
@@ -1455,7 +1461,7 @@ en:{
  int_t:"Integrations",int_sub:"The channels where the AI talks to your clients and the services it sends data to.",connect:"Connect",connected:"Connected",disconnect:"Disconnect",connecting:"Connecting…",int_note:"In the prototype the connection is simulated. In production WhatsApp goes through the official WhatsApp Business API.",
  int_d:{whatsapp:"Main channel. The AI replies on your WhatsApp Business.",instagram:"DM replies: prices, bookings from stories.",telegram:"Telegram bot or business account.",google:"Appointments go straight into your calendar.",stripe:"Deposit at booking and subscription payment.",email:"A copy of important notifications by email."},
  int_c:{whatsapp:"Channel",instagram:"Channel",telegram:"Channel",google:"Calendar",stripe:"Payments",email:"Notifications"},
- an_t:"Statistics",an_sub:"Last 14 days. Demo data plus what you create in the chat.",an_conv:"Conversations per day",an_resp:"Reply time, seconds",an_funnel:"Funnel",f1:"Conversations",f2_b:"Appointments",f2_r:"Requests",f3:"Confirmed",an_ch:"Channels",an_topics:"Frequent topics",an_saved:"Time saved",an_hours:"hours over 14 days",an_total:"conversations in total",
+ an_t:"Statistics",an_sub:"Last 14 days. Demo data plus what you create in the chat.",an_sub_real:"Last 14 days, from your real chats.",an_conv:"Conversations per day",an_resp:"Reply time, seconds",an_funnel:"Funnel",f1:"Conversations",f2_b:"Appointments",f2_r:"Requests",f3:"Confirmed",an_ch:"Channels",an_topics:"Frequent topics",an_saved:"Time saved",an_hours:"hours over 14 days",an_total:"conversations in total",
  topics:["Availability","Prices","Address and hours","Rescheduling and cancellation","Other"],
  pf_t:"Profile",pf_sub:"Your account and your plan.",pf_name:"Name",pf_email:"Email",pf_role:"Owner",pf_save:"Save",saved:"Saved",plan_t:"Pro plan · free trial",plan_left:"9 of 14 days left",plan_use:"Conversations used",plan_pick:"Choose a plan",logout:"Log out",
  set_t:"Settings",set_sub:"Language, trade, theme and notifications.",lang_t:"Interface language",vert_t:"Trade",vert_p:"Changes the demo business, the AI logic and the data.",theme_t:"Theme",th_sys:"System",th_light:"Light",th_dark:"Dark",notif_t:"Notifications",nn1:"New appointment or request",nn2:"A client is waiting for your reply",nn3:"Personal message (the AI stayed quiet)",demo_t:"Demo data",demo_p:"Reset this trade's data.",reset:"Reset",reset_q:"Click again to reset",reset_done:"Demo reset",
@@ -2197,7 +2203,7 @@ function clientRows(){
   const q = ui.clientsQ.toLowerCase();
   return clientData().filter(c => !q || c.name.toLowerCase().includes(q)).map(c => {
     const tag = c.personal ? `<span class="pill">${t("cl_contact")}</span>` : c.visits >= 5 ? `<span class="pill ai">${t("cl_vip")}</span>` : c.visits <= 1 ? `<span class="pill ok">${t("cl_new")}</span>` : `<span class="pill line">${c.visits}×</span>`;
-    return `<tr><td><div class="person">${avatar(c.name,"sm")}<div><b>${esc(c.name)}</b><small>${esc(CH_NAME[c.ch]||c.ch)}</small></div></div></td>
+    return `<tr${c.convo ? ` class="row-link" data-act="openConvo" data-id="${c.convo}" data-nav="1"` : ""}><td><div class="person">${avatar(c.name,"sm")}<div><b>${esc(c.name)}</b><small>${esc(CH_NAME[c.ch]||c.ch)}</small></div></div></td>
       <td class="tbl-hide"><span class="ch">${esc(c.ch)}</span></td><td class="tbl-hide num">${ago(c.ts)}</td><td class="r num tbl-hide">${c.personal?"—":c.visits}</td><td class="r num">${c.personal?"—":money(c.spent)}</td><td>${tag}</td>
       <td class="r">${c.convo ? `<button class="btn btn-sm" data-act="openConvo" data-id="${c.convo}" data-nav="1">${ic("inbox","sm")}<span class="hide-m">${t("cl_open")}</span></button>` : ""}</td></tr>`;
   }).join("");
@@ -2350,7 +2356,7 @@ function barChart(values, labels, unit=""){
   return s + `</svg>`;
 }
 function lineChart(values, labels, unit=""){
-  const W = 640, H = 200, L = 34, R = 10, Tp = 12, B = 24, max = niceMax(Math.max(...values)*1.2);
+  const W = 640, H = 200, L = 34, R = 10, Tp = 12, B = 24, max = niceMax(Math.max(1, ...values)*1.2);
   const iw = W-L-R, ih = H-Tp-B, step = iw/(values.length-1);
   const x = (i) => L + i*step, y = (v) => Tp + ih - (v/max)*ih;
   const d = values.map((v,i) => (i?"L":"M")+x(i).toFixed(1)+" "+y(v).toFixed(1)).join(" ");
@@ -2361,21 +2367,35 @@ function lineChart(values, labels, unit=""){
   values.forEach((v,i) => { s += `<rect class="hit" x="${x(i)-step/2}" y="${Tp}" width="${step}" height="${ih}" data-tip="${nf(v)}${unit}" data-sub="${esc(labels[i])}"/>`; if(i%3===0 || i===li) s += `<text class="ax" x="${x(i)}" y="${H-6}" text-anchor="middle">${esc(labels[i].split(" ")[0])}</text>`; });
   return s + `</svg>`;
 }
-function hbars(rows){ const max = Math.max(...rows.map(r => r[1])); return `<div class="bars-list">${rows.map(([l,v,suffix]) => `<div class="bl" data-tip="${nf(v)}" data-sub="${esc(l)}"><div class="t"><span>${esc(l)}</span><span>${nf(v)}${suffix||""}</span></div><div class="track"><i style="width:${(v/max*100).toFixed(1)}%"></i></div></div>`).join("")}</div>`; }
+function hbars(rows){ const max = Math.max(1, ...rows.map(r => r[1])); return `<div class="bars-list">${rows.map(([l,v,suffix]) => `<div class="bl" data-tip="${nf(v)}" data-sub="${esc(l)}"><div class="t"><span>${esc(l)}</span><span>${nf(v)}${suffix||""}</span></div><div class="track"><i style="width:${(v/max*100).toFixed(1)}%"></i></div></div>`).join("")}</div>`; }
+function realAnalytics(){
+  const d = S(), days = Array.from({length:14}, (_,i) => iso(addDays(new Date(), i-13)));
+  const convos = d.convos.filter(c => !c.test && c.id !== "test");
+  const resp = days.map(day => {
+    const gaps = [];
+    convos.forEach(c => c.msgs.forEach((m, i) => { if(m.from !== "client" || !m.ts || iso(new Date(m.ts)) !== day) return; const r = c.msgs.slice(i+1).find(x => x.from === "bot" || x.from === "owner"); if(r && r.ts >= m.ts && r.ts - m.ts < 864e5) gaps.push((r.ts - m.ts) / 1000); }));
+    return gaps.length ? Math.max(1, Math.round(gaps.sort((a,b) => a-b)[Math.floor(gaps.length/2)])) : 0;
+  });
+  const byCh = {}; convos.forEach(c => { byCh[c.ch] = (byCh[c.ch]||0) + 1; });
+  const chRows = [["Instagram", byCh.IG||0], ["Telegram", byCh.TG||0], ...(byCh.WA ? [["WhatsApp", byCh.WA]] : []), ...(byCh.WEB ? [[CH_NAME.WEB, byCh.WEB]] : [])];
+  const items = d.items.filter(i => !i.example && i.status !== "cancelled");
+  return {resp, chRows, conv: items.length, conf: items.filter(i => i.status === "confirmed").length};
+}
 function pageAnalytics(){
-  const N = dashNumbers(), st = S();
+  const N = dashNumbers(), st = S(), real = !!(SRV && SRV.on && SRV.doc);
   const labels = Array.from({length:14}, (_,i) => fmtShort(iso(addDays(new Date(), i-13))));
-  const resp = series(vk+dl()+"r", 14, 6, 11);
   const total = N.daily.reduce((a,b) => a+b, 0);
-  const conv = Math.round(total*0.41), conf = Math.round(conv*0.83);
+  const R = real ? realAnalytics() : null;
+  const resp = real ? R.resp : series(vk+dl()+"r", 14, 6, 11);
+  const conv = real ? R.conv : Math.round(total*0.41), conf = real ? R.conf : Math.round(conv*0.83);
   const chT = st.channels;
-  const chRows = [["WhatsApp", Math.round(total*0.64)], ...(chT.instagram?[["Instagram", Math.round(total*0.29)]]:[]), ...(chT.telegram?[["Telegram", Math.round(total*0.07)]]:[])];
+  const chRows = real ? R.chRows : [["WhatsApp", Math.round(total*0.64)], ...(chT.instagram?[["Instagram", Math.round(total*0.29)]]:[]), ...(chT.telegram?[["Telegram", Math.round(total*0.07)]]:[])];
   const topics = t("topics").map((l,i) => [l, Math.round(total*[0.34,0.24,0.18,0.14,0.10][i])]);
   return `<div class="page">
-    ${pageHead(t("an_t"), t("an_sub"), `<span class="pill line">${ic("cal","sm")}${t("hs_14")}</span>`)}
+    ${pageHead(t("an_t"), t(real ? "an_sub_real" : "an_sub"), `<span class="pill line">${ic("cal","sm")}${t("hs_14")}</span>`)}
     <div class="kpi-row">
-      <div class="card kpi"><span class="lab">${t("an_total")}</span><span class="val num">${nf(total)}</span><span class="delta">+18% <span>${t("vs_14")}</span></span></div>
-      <div class="card kpi"><span class="lab">${isBooking()?t("f2_b"):t("f2_r")}</span><span class="val num">${nf(conv)}</span><span class="delta">${Math.round(conv/total*100)}% <span>${t("f1").toLowerCase()}</span></span></div>
+      <div class="card kpi"><span class="lab">${t("an_total")}</span><span class="val num">${nf(total)}</span>${real ? "" : `<span class="delta">+18% <span>${t("vs_14")}</span></span>`}</div>
+      <div class="card kpi"><span class="lab">${isBooking()?t("f2_b"):t("f2_r")}</span><span class="val num">${nf(conv)}</span>${total ? `<span class="delta">${Math.round(conv/total*100)}% <span>${t("f1").toLowerCase()}</span></span>` : ""}</div>
       <div class="card kpi"><span class="lab">${t("hs_resp")}</span><span class="val num">${N.resp != null ? t("sec")(N.resp) : "—"}</span>${SRV && SRV.on ? "" : `<span class="delta">−${t("sec")(2)} <span>${t("vs_14")}</span></span>`}</div>
       <div class="card kpi accent"><span class="ic">${ic("clock")}</span><span class="lab">${t("an_saved")}</span><span class="val num">${Math.round(total*7/60)}</span><span class="delta" style="color:var(--muted)">${t("an_hours")}</span></div>
     </div>
@@ -2383,7 +2403,7 @@ function pageAnalytics(){
       <section class="card card-pad span-8"><div class="card-h"><h3>${t("an_conv")}</h3><span class="muted" style="font-size:12.5px">${nf(total)}</span></div><div class="chart">${barChart(N.daily, labels)}</div></section>
       <section class="card card-pad span-4"><div class="card-h"><h3>${t("an_funnel")}</h3></div>${hbars([[t("f1"),total],[isBooking()?t("f2_b"):t("f2_r"),conv],[t("f3"),conf]])}</section>
       <section class="card card-pad span-8"><div class="card-h"><h3>${t("an_resp")}</h3></div><div class="chart">${lineChart(resp, labels, t("sec_u"))}</div></section>
-      <section class="card card-pad span-4"><div class="card-h"><h3>${t("an_ch")}</h3></div>${hbars(chRows)}<div style="margin-top:22px" class="card-h"><h3>${t("an_topics")}</h3></div>${hbars(topics)}</section>
+      <section class="card card-pad span-4"><div class="card-h"><h3>${t("an_ch")}</h3></div>${hbars(chRows)}${real ? "" : `<div style="margin-top:22px" class="card-h"><h3>${t("an_topics")}</h3></div>${hbars(topics)}`}</section>
     </div></div>`;
 }
 
@@ -2805,12 +2825,40 @@ function toast(msg, icon="check", action){
   while(box.children.length > 3) box.firstChild.remove();
 }
 const tip = $("#vizTip");
+/* Chart tooltips: mouse hover on desktop; on phones press and slide a finger along the chart. */
+let tipEl = null, tipTouch = false;
+function showTip(el, x, y, touch){
+  if(tipEl !== el){
+    tipEl?.classList.remove("on"); tipEl = el; el.classList.add("on");
+    tip.innerHTML = `${esc(el.dataset.tip)}${el.dataset.sub?`<small>${esc(el.dataset.sub)}</small>`:""}`;
+    if(touch && navigator.vibrate) try{ navigator.vibrate(4); }catch(e){}
+  }
+  tip.hidden = false; tip.style.left = x + "px"; tip.style.top = (touch ? y - 28 : y) + "px";
+}
+function hideTip(){ tip.hidden = true; tipEl?.classList.remove("on"); tipEl = null; }
 document.addEventListener("pointerover", e => {
-  const el = e.target.closest?.("[data-tip]"); if(!el){ tip.hidden = true; return; }
-  tip.innerHTML = `${esc(el.dataset.tip)}${el.dataset.sub?`<small>${esc(el.dataset.sub)}</small>`:""}`; tip.hidden = false;
+  if(e.pointerType === "touch") return;
+  const el = e.target.closest?.("[data-tip]"); if(!el) return hideTip();
+  showTip(el, e.clientX, e.clientY, false);
 });
-document.addEventListener("pointermove", e => { if(!tip.hidden){ tip.style.left = e.clientX + "px"; tip.style.top = e.clientY + "px"; } });
-document.addEventListener("pointerout", e => { if(e.target.closest?.("[data-tip]") && !e.relatedTarget?.closest?.("[data-tip]")) tip.hidden = true; });
+document.addEventListener("pointerdown", e => {
+  const el = e.target.closest?.("[data-tip]");
+  if(!el){ hideTip(); return; }
+  if(e.pointerType === "touch"){ tipTouch = true; showTip(el, e.clientX, e.clientY, true); }
+});
+document.addEventListener("pointermove", e => {
+  if(e.pointerType === "touch"){
+    if(!tipTouch) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest?.("[data-tip]");
+    if(el) showTip(el, e.clientX, e.clientY, true); else if(tipEl) { tip.style.left = e.clientX + "px"; }
+    return;
+  }
+  if(!tip.hidden){ tip.style.left = e.clientX + "px"; tip.style.top = e.clientY + "px"; }
+});
+document.addEventListener("pointerup", () => { tipTouch = false; });
+document.addEventListener("pointercancel", () => { tipTouch = false; hideTip(); });
+document.addEventListener("pointerout", e => { if(e.pointerType !== "touch" && e.target.closest?.("[data-tip]") && !e.relatedTarget?.closest?.("[data-tip]")) hideTip(); });
+window.addEventListener("scroll", () => { if(!tipTouch) hideTip(); }, {passive:true, capture:true});
 
 /* =====================================================================
    Actions (one delegated click handler)
