@@ -22,7 +22,7 @@ import { demoReply, demoSalon } from "./demo.js";
 import { lockedDoc, blockedDoc } from "./access.js";
 import { countryOf, isBlockedCountry } from "./geo.js";
 import { CURRENCIES } from "./geo.js";
-import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, refreshTier, payingFriends, validWebhook, handleWebhook as handleStripeWebhook } from "./billing.js";
+import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, refreshTier, payingFriends, validWebhook, handleWebhook as handleStripeWebhook, stripeDiagnose } from "./billing.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram, igDiagnose, igLog } from "./instagram.js";
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
@@ -566,6 +566,10 @@ app.get("/api/admin/backup", auth, async (c) => {
 app.get("/api/admin/instagram", auth, async (c) => {
   if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
   return c.json(await igDiagnose());
+});
+app.get("/api/admin/stripe", auth, async (c) => {
+  if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
+  return c.json(await stripeDiagnose());
 });
 app.post("/api/instagram/disconnect", auth, async (c) => { await disconnectAccount(c.get("biz").id); return c.json({ ok: true }); });
 app.get("/api/instagram/webhook", (c) => {

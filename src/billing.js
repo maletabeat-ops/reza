@@ -185,3 +185,23 @@ export async function handleWebhook(event) {
     if (biz) await saveSubscription(biz, obj);
   }
 }
+
+// Which payment methods Stripe Checkout may show, straight from the account (for the admin).
+export async function stripeDiagnose() {
+  if (!KEY) return { configured: false };
+  const pick = (m) => m ? { available: m.available, on: m.display_preference?.value, pref: m.display_preference?.preference } : null;
+  const out = { configured: true, keyMode: KEY.startsWith("rk_") ? "restricted" : KEY.startsWith("sk_") ? "secret" : "other", live: KEY.includes("_live_") };
+  try {
+    const cfg = await stripe("GET", "/payment_method_configurations", { limit: 20 });
+    out.configurations = cfg.data.map((x) => ({ id: x.id, name: x.name, is_default: x.is_default, active: x.active, parent: x.parent || null, application: x.application || null, card: pick(x.card), apple_pay: pick(x.apple_pay), google_pay: pick(x.google_pay), link: pick(x.link), paypal: pick(x.paypal), sepa_debit: pick(x.sepa_debit) }));
+  } catch (e) { out.configurationsError = e.message; }
+  try {
+    const s = await stripe("GET", "/checkout/sessions", { limit: 3 });
+    out.recentSessions = s.data.map((x) => ({ created: new Date(x.created * 1000).toISOString(), mode: x.mode, status: x.status, payment_method_types: x.payment_method_types, pmc: x.payment_method_configuration_details || null, locale: x.locale }));
+  } catch (e) { out.sessionsError = e.message; }
+  try {
+    const a = await stripe("GET", "/account");
+    out.account = { country: a.country, charges_enabled: a.charges_enabled, details_submitted: a.details_submitted, card_payments: a.capabilities?.card_payments, disabled_reason: a.requirements?.disabled_reason || null, currently_due: a.requirements?.currently_due?.length || 0 };
+  } catch (e) { out.accountError = e.message; }
+  return out;
+}
