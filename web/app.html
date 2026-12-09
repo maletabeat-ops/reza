@@ -3296,6 +3296,7 @@ function srvSaveSoon(){
     try{
       const j = await api("/api/state", {method:"PUT", body:{doc, deleted}});
       SRV.doc = j.doc; SRV.ver = j.ver; SRV.lastIds = new Set(j.doc.items.map(i => i.id)); SRV.alerts = j.doc.alerts.length;
+      if(j.pricing && SRV.me && (SRV.me.payable !== j.pricing.payable || SRV.me.zone !== j.pricing.zone)){ Object.assign(SRV.me, j.pricing); ZONE.data = null; render(); }
     }catch(e){ toast(t("err_server"), "info"); }
     SRV.timer = null;
   }, 700);

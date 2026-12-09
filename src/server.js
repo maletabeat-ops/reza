@@ -181,7 +181,9 @@ app.put("/api/state", auth, async (c) => {
     Object.keys(server).forEach((k) => delete server[k]);
     Object.assign(server, merged);
   });
-  return c.json({ doc, ver });
+  // pricing follows the business time zone, which the owner can change in the settings
+  const pr = pricingFor(doc);
+  return c.json({ doc, ver, pricing: { payable: pr.payable, zone: pr.zone, plans: pr.plans } });
 });
 app.put("/api/profile", auth, async (c) => {
   const b = await c.req.json().catch(() => ({}));
