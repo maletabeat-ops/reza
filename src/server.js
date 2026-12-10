@@ -131,6 +131,7 @@ const RESET_MSG = {
   en: (u) => `Réza password reset. The link is valid for 30 minutes:\n${u}\n\nIf this wasn't you, just ignore it.`,
 };
 const forgotAt = new Map();
+let lastForgot = null; // for the admin mail check, no addresses kept
 app.post("/api/auth/forgot", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const email = String(b.email || "").trim().toLowerCase();
@@ -139,10 +140,11 @@ app.post("/api/auth/forgot", async (c) => {
   forgotAt.set(email, Date.now()); if (forgotAt.size > 5000) forgotAt.clear();
   const u = (await q(`select * from users where email = $1`, [email]))[0];
   const row = u && (await getBusiness("user", u.id));
+  lastForgot = { at: new Date().toISOString(), accountFound: !!u, publicUrl: !!PUBLIC_URL, sent: null };
   if (u && PUBLIC_URL) {
     const loc = RESET_MSG[row?.locale] ? row.locale : "en";
     const text = RESET_MSG[loc](`${PUBLIC_URL}/#reset=${makeResetToken(u.id, u.pass)}`);
-    await sendMail(u.email, RESET_SUBJ[loc], text);
+    lastForgot.sent = await sendMail(u.email, RESET_SUBJ[loc], text);
     if (row?.tg_owner_chat) await sendText(row.tg_owner_chat, text);
   }
   return c.json({ ok: true, mail });
@@ -584,8 +586,9 @@ app.get("/api/admin/instagram", auth, async (c) => {
 // send a test email to the admin and show what Brevo answered
 app.get("/api/admin/mail", auth, async (c) => {
   if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
+  if (c.req.query("send") === "0") return c.json({ lastForgot, ...mailInfo() });
   const sent = await sendMail(c.get("user").email, "Réza: test email", "This is a test email from Réza. If you can read it, email works.");
-  return c.json({ sent, ...mailInfo() });
+  return c.json({ sent, lastForgot, ...mailInfo() });
 });
 app.get("/api/admin/stripe", auth, async (c) => {
   if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
