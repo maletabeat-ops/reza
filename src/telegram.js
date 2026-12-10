@@ -159,6 +159,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
     let c = doc.convos.find((x) => x.id === convoId);
     if (!c) { c = { id: convoId, name: who, ch, status: "ai", human: false, read: true, ts: Date.now(), chatId, msgs: [] }; doc.convos.push(c); }
     c.msgs.push({ from: "client", text, ts: Date.now() });
+    delete c.archived; // a new message brings the chat back from the archive
     if (ch === "TG") c.bizConn = opts.bizConn || null;
     if (opts.igsid) { c.igsid = opts.igsid; c.lastClientTs = Date.now(); }
     c.ts = Date.now();

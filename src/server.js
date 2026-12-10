@@ -290,7 +290,7 @@ app.post("/api/convos/:id/reply", auth, async (c) => {
 app.post("/api/convos/:id/manage", auth, async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const action = String(b.action || ""), id = String(c.req.param("id")).slice(0, 120);
-  if (!["delete", "block", "unblock"].includes(action)) return bad(c, "bad_action");
+  if (!["delete", "block", "unblock", "archive", "unarchive"].includes(action)) return bad(c, "bad_action");
   const { doc, ver } = await updateDoc(c.get("biz").id, (d) => {
     d.blocked = Array.isArray(d.blocked) ? d.blocked : [];
     const conv = d.convos.find((x) => x.id === id);
@@ -299,6 +299,8 @@ app.post("/api/convos/:id/manage", auth, async (c) => {
       d.blocked = d.blocked.slice(-500);
     }
     if (action === "unblock") d.blocked = d.blocked.filter((x) => x.id !== id);
+    if (conv && action === "archive") conv.archived = true;
+    if (conv && action === "unarchive") delete conv.archived;
     if (action === "delete" || action === "block") { // blocking also removes the chat from the inbox
       d.convos = d.convos.filter((x) => x.id !== id);
       d.alerts = d.alerts.filter((a) => a.convo !== id);

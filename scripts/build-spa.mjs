@@ -5,7 +5,7 @@ const html = `<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="description" content="Reza — assistante IA pour les pros de la beauté : répond à vos clients sur Instagram et Telegram 24h/24 et prend les rendez-vous.">
 <meta name="theme-color" content="#151015">
 <link rel="manifest" href="/manifest.webmanifest">

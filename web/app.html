@@ -46,7 +46,8 @@
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{height:100%;overflow-x:hidden;overflow-x:clip;max-width:100%}
+html,body{height:100%;overflow-x:hidden;overflow-x:clip;max-width:100%;overscroll-behavior:none;touch-action:manipulation}
+@media (pointer:coarse){input,textarea,select{font-size:16px!important}}
 body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased;font-feature-settings:"ss01","cv11"}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--surface)}
 h1,h2,h3,h4{margin:0;line-height:1.12;text-wrap:balance;letter-spacing:-.02em}
@@ -333,6 +334,15 @@ button.is-soon{cursor:default}
 .convos{overflow-y:auto;overflow-x:hidden;padding:4px 8px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;align-content:start}
 .cv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;padding:11px 10px;border-radius:14px;text-align:left;position:relative;transition:background .2s}
 .cv:hover{background:var(--surface-2)}
+.cv{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.cv.pressed{background:var(--surface-2);transform:scale(.98)}
+#cvMenu .scrim{z-index:95}#cvMenu .sheet{z-index:96}
+.cvm-title{font-weight:800;font-size:16px;text-align:center;margin:0 0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cvm-list{display:grid;gap:6px}
+.cvm-list button{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border-radius:14px;background:var(--surface-2);font-weight:700;font-size:15px;text-align:left;color:var(--text)}
+.cvm-list button.danger{color:#E03131}
+.cvm-list .cancel{justify-content:center;background:none;border:1px solid var(--line)}
+.cvm-q{margin:0 0 12px;color:var(--text-2);font-size:14px;line-height:1.45;text-align:center}
 .cv[aria-current="true"]{background:var(--accent-soft)}
 .cv .l1{display:flex;align-items:center;gap:6px;min-width:0}
 .cv .l1 b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -373,6 +383,7 @@ button.is-soon{cursor:default}
 .cv-ask{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
 .cv-ask p{margin:0;font-size:13px;color:var(--text-2);line-height:1.45}
 .btn.cv-danger{background:#C92A2A;border-color:#C92A2A;color:#fff}
+.bl-link{display:flex;align-items:center;gap:8px;margin:10px 12px 0;padding:8px 4px;font-size:13px;font-weight:700;color:var(--text-2)}
 .bl-list{margin:10px 12px 16px;font-size:13px;color:var(--text-2)}
 .bl-list summary{cursor:pointer;padding:6px 4px;font-weight:700}
 .bl-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px;border-top:1px solid var(--line)}
@@ -1164,6 +1175,8 @@ const IC = {
  wrench:'<path d="M14.7 6.3a4.5 4.5 0 0 0 5.6 5.6L21 12.6 12.6 21a2.1 2.1 0 0 1-3-3L18 9.6"/><path d="M14.7 6.3 13 4.6a4.5 4.5 0 0 0-5.7 5.6L3 14.5a2.1 2.1 0 0 0 3 3l4.3-4.3"/>',
  key:'<circle cx="8" cy="15" r="4.5"/><path d="m11.3 11.7 8.2-8.2M16.5 6.5l2.5 2.5M14 9l2 2"/>',
  building:'<path d="M5 21V4.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1V21M15 9.5h3.5a1 1 0 0 1 1 1V21M3 21h18M8.5 7.5h3M8.5 11.5h3M8.5 15.5h3"/>',
+ archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/>',
+ trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
  eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
  cmd:'<path d="M9 6.5A2.5 2.5 0 1 0 6.5 9H17.5A2.5 2.5 0 1 0 15 6.5V17.5A2.5 2.5 0 1 0 17.5 15H6.5A2.5 2.5 0 1 0 9 17.5z"/>'
 };
@@ -1202,7 +1215,7 @@ ru:{
  now:"сейчас",min:(n)=>`${n} мин`,hr:(n)=>`${n} ч`,dy:(n)=>`${n} дн`,
  a_book:(n,x)=>`ИИ записал <b>${n}</b> · ${x}`,a_req:(n,x)=>`ИИ создал заявку «${x}» от <b>${n}</b>`,a_mute:(n)=>`Личное сообщение от <b>${n}</b>: ИИ промолчал`,a_handoff:(n)=>`<b>${n}</b>: вопрос передан вам`,a_reply:(n)=>`ИИ ответил <b>${n}</b>`,a_owner:(n)=>`Вы ответили <b>${n}</b>`,
  nt_personal:(n)=>`${n}: личное сообщение. ИИ не ответил`,nt_handoff:(n)=>`${n} ждёт вашего ответа`,nt_new:(x)=>`Новая заявка: ${x}`,nt_book:(n,x)=>`Новая запись: ${n}, ${x}`,
- inbox_t:"Сообщения",f_all:"Все",f_wait:"Ждут вас",f_ai:"Ведёт ИИ",f_personal:"Личные",cv_act:"Действия",cv_del:"Удалить чат",cv_block:"Заблокировать",cv_del_q:"Удалить этот чат? Сообщения исчезнут из Réza. Если клиент напишет снова, появится новый чат.",cv_block_q:"Заблокировать клиента? Чат удалится, а на новые сообщения Réza не будет отвечать и не будет вас уведомлять.",cv_yes:"Да",cv_no:"Отмена",cv_deleted:"Чат удалён",cv_blocked:"Клиент заблокирован",bl_t:"Заблокированные",bl_un:"Разблокировать",bl_done:"Клиент разблокирован",search:"Поиск",
+ inbox_t:"Сообщения",f_all:"Все",f_wait:"Ждут вас",f_ai:"Ведёт ИИ",f_personal:"Личные",cv_read:"Отметить прочитанным",cv_unread:"Отметить непрочитанным",cv_arch:"В архив",cv_unarch:"Вернуть из архива",cv_archived:"Чат в архиве",cv_unarchived:"Чат возвращён",ar_t:"Архив",ar_back:"Все чаты",cv_menu_hint:"Удерживайте чат, чтобы открыть действия",cv_act:"Действия",cv_del:"Удалить чат",cv_block:"Заблокировать",cv_del_q:"Удалить этот чат? Сообщения исчезнут из Réza. Если клиент напишет снова, появится новый чат.",cv_block_q:"Заблокировать клиента? Чат удалится, а на новые сообщения Réza не будет отвечать и не будет вас уведомлять.",cv_yes:"Да",cv_no:"Отмена",cv_deleted:"Чат удалён",cv_blocked:"Клиент заблокирован",bl_t:"Заблокированные",bl_un:"Разблокировать",bl_done:"Клиент разблокирован",search:"Поиск",
  test_name:"Тестовый клиент",test_pin:"Тест · это вы",test_hint:"Пишите как клиент, на любом языке",
  st_ai:"ИИ отвечает",st_waiting:"Ждёт вас",st_human:"Вы ведёте",st_personal:"Личное · ИИ молчит",st_done:"Решено ИИ",
  takeover:"Перехватить",give_back:"Вернуть ИИ",typing:"ИИ печатает",
@@ -1283,7 +1296,7 @@ fr:{
  now:"maintenant",min:(n)=>`${n} min`,hr:(n)=>`${n} h`,dy:(n)=>`${n} j`,
  a_book:(n,x)=>`L'IA a réservé <b>${n}</b> · ${x}`,a_req:(n,x)=>`L'IA a créé la demande « ${x} » de <b>${n}</b>`,a_mute:(n)=>`Message perso de <b>${n}</b> : l'IA s'est tue`,a_handoff:(n)=>`<b>${n}</b> : question transmise à vous`,a_reply:(n)=>`L'IA a répondu à <b>${n}</b>`,a_owner:(n)=>`Vous avez répondu à <b>${n}</b>`,
  nt_personal:(n)=>`${n} : message perso, l'IA n'a pas répondu`,nt_handoff:(n)=>`${n} attend votre réponse`,nt_new:(x)=>`Nouvelle demande : ${x}`,nt_book:(n,x)=>`Nouveau rendez-vous : ${n}, ${x}`,
- inbox_t:"Messages",f_all:"Tous",f_wait:"Vous attendent",f_ai:"Gérés par l'IA",f_personal:"Perso",cv_act:"Actions",cv_del:"Supprimer la conversation",cv_block:"Bloquer",cv_del_q:"Supprimer cette conversation ? Les messages disparaissent de Réza. Si le client réécrit, une nouvelle conversation apparaît.",cv_block_q:"Bloquer ce client ? La conversation est supprimée, et Réza ne répondra plus à ses messages ni ne vous préviendra.",cv_yes:"Oui",cv_no:"Annuler",cv_deleted:"Conversation supprimée",cv_blocked:"Client bloqué",bl_t:"Bloqués",bl_un:"Débloquer",bl_done:"Client débloqué",search:"Rechercher",
+ inbox_t:"Messages",f_all:"Tous",f_wait:"Vous attendent",f_ai:"Gérés par l'IA",f_personal:"Perso",cv_read:"Marquer comme lu",cv_unread:"Marquer comme non lu",cv_arch:"Archiver",cv_unarch:"Désarchiver",cv_archived:"Conversation archivée",cv_unarchived:"Conversation restaurée",ar_t:"Archives",ar_back:"Toutes les conversations",cv_menu_hint:"Appuyez longuement sur une conversation pour les actions",cv_act:"Actions",cv_del:"Supprimer la conversation",cv_block:"Bloquer",cv_del_q:"Supprimer cette conversation ? Les messages disparaissent de Réza. Si le client réécrit, une nouvelle conversation apparaît.",cv_block_q:"Bloquer ce client ? La conversation est supprimée, et Réza ne répondra plus à ses messages ni ne vous préviendra.",cv_yes:"Oui",cv_no:"Annuler",cv_deleted:"Conversation supprimée",cv_blocked:"Client bloqué",bl_t:"Bloqués",bl_un:"Débloquer",bl_done:"Client débloqué",search:"Rechercher",
  test_name:"Client test",test_pin:"Test · c'est vous",test_hint:"Écrivez comme un client, dans n'importe quelle langue",
  st_ai:"L'IA répond",st_waiting:"Vous attend",st_human:"Vous gérez",st_personal:"Perso · l'IA se tait",st_done:"Réglé par l'IA",
  takeover:"Prendre la main",give_back:"Rendre à l'IA",typing:"L'IA écrit",
@@ -1364,7 +1377,7 @@ de:{
  now:"jetzt",min:(n)=>`${n} Min.`,hr:(n)=>`${n} Std.`,dy:(n)=>`${n} T.`,
  a_book:(n,x)=>`KI hat <b>${n}</b> eingetragen · ${x}`,a_req:(n,x)=>`KI hat den Auftrag „${x}“ von <b>${n}</b> angelegt`,a_mute:(n)=>`Private Nachricht von <b>${n}</b>: KI schweigt`,a_handoff:(n)=>`<b>${n}</b>: Frage an Sie übergeben`,a_reply:(n)=>`KI hat <b>${n}</b> geantwortet`,a_owner:(n)=>`Sie haben <b>${n}</b> geantwortet`,
  nt_personal:(n)=>`${n}: private Nachricht, KI hat nicht geantwortet`,nt_handoff:(n)=>`${n} wartet auf Ihre Antwort`,nt_new:(x)=>`Neuer Auftrag: ${x}`,nt_book:(n,x)=>`Neuer Termin: ${n}, ${x}`,
- inbox_t:"Nachrichten",f_all:"Alle",f_wait:"Warten auf Sie",f_ai:"KI führt",f_personal:"Privat",cv_act:"Aktionen",cv_del:"Chat löschen",cv_block:"Blockieren",cv_del_q:"Diesen Chat löschen? Die Nachrichten verschwinden aus Réza. Schreibt der Kunde erneut, erscheint ein neuer Chat.",cv_block_q:"Diesen Kunden blockieren? Der Chat wird gelöscht, und Réza antwortet nicht mehr auf seine Nachrichten und benachrichtigt Sie nicht.",cv_yes:"Ja",cv_no:"Abbrechen",cv_deleted:"Chat gelöscht",cv_blocked:"Kunde blockiert",bl_t:"Blockiert",bl_un:"Entsperren",bl_done:"Kunde entsperrt",search:"Suchen",
+ inbox_t:"Nachrichten",f_all:"Alle",f_wait:"Warten auf Sie",f_ai:"KI führt",f_personal:"Privat",cv_read:"Als gelesen markieren",cv_unread:"Als ungelesen markieren",cv_arch:"Archivieren",cv_unarch:"Aus dem Archiv holen",cv_archived:"Chat archiviert",cv_unarchived:"Chat wiederhergestellt",ar_t:"Archiv",ar_back:"Alle Chats",cv_menu_hint:"Chat gedrückt halten für Aktionen",cv_act:"Aktionen",cv_del:"Chat löschen",cv_block:"Blockieren",cv_del_q:"Diesen Chat löschen? Die Nachrichten verschwinden aus Réza. Schreibt der Kunde erneut, erscheint ein neuer Chat.",cv_block_q:"Diesen Kunden blockieren? Der Chat wird gelöscht, und Réza antwortet nicht mehr auf seine Nachrichten und benachrichtigt Sie nicht.",cv_yes:"Ja",cv_no:"Abbrechen",cv_deleted:"Chat gelöscht",cv_blocked:"Kunde blockiert",bl_t:"Blockiert",bl_un:"Entsperren",bl_done:"Kunde entsperrt",search:"Suchen",
  test_name:"Testkunde",test_pin:"Test · das sind Sie",test_hint:"Schreiben Sie wie ein Kunde, in jeder Sprache",
  st_ai:"KI antwortet",st_waiting:"Wartet auf Sie",st_human:"Sie führen",st_personal:"Privat · KI schweigt",st_done:"Von KI gelöst",
  takeover:"Übernehmen",give_back:"An KI zurückgeben",typing:"KI schreibt",
@@ -1445,7 +1458,7 @@ en:{
  now:"now",min:(n)=>`${n} min`,hr:(n)=>`${n} h`,dy:(n)=>`${n} d`,
  a_book:(n,x)=>`The AI booked <b>${n}</b> · ${x}`,a_req:(n,x)=>`The AI created the request “${x}” from <b>${n}</b>`,a_mute:(n)=>`Personal message from <b>${n}</b>: the AI stayed quiet`,a_handoff:(n)=>`<b>${n}</b>: question passed to you`,a_reply:(n)=>`The AI replied to <b>${n}</b>`,a_owner:(n)=>`You replied to <b>${n}</b>`,
  nt_personal:(n)=>`${n}: personal message, the AI didn't reply`,nt_handoff:(n)=>`${n} is waiting for your reply`,nt_new:(x)=>`New request: ${x}`,nt_book:(n,x)=>`New appointment: ${n}, ${x}`,
- inbox_t:"Messages",f_all:"All",f_wait:"Waiting for you",f_ai:"Handled by AI",f_personal:"Personal",cv_act:"Actions",cv_del:"Delete chat",cv_block:"Block",cv_del_q:"Delete this chat? The messages disappear from Réza. If the client writes again, a new chat appears.",cv_block_q:"Block this client? The chat is deleted, and Réza won't reply to their messages or notify you.",cv_yes:"Yes",cv_no:"Cancel",cv_deleted:"Chat deleted",cv_blocked:"Client blocked",bl_t:"Blocked",bl_un:"Unblock",bl_done:"Client unblocked",search:"Search",
+ inbox_t:"Messages",f_all:"All",f_wait:"Waiting for you",f_ai:"Handled by AI",f_personal:"Personal",cv_read:"Mark as read",cv_unread:"Mark as unread",cv_arch:"Archive",cv_unarch:"Unarchive",cv_archived:"Chat archived",cv_unarchived:"Chat restored",ar_t:"Archive",ar_back:"All chats",cv_menu_hint:"Press and hold a chat for actions",cv_act:"Actions",cv_del:"Delete chat",cv_block:"Block",cv_del_q:"Delete this chat? The messages disappear from Réza. If the client writes again, a new chat appears.",cv_block_q:"Block this client? The chat is deleted, and Réza won't reply to their messages or notify you.",cv_yes:"Yes",cv_no:"Cancel",cv_deleted:"Chat deleted",cv_blocked:"Client blocked",bl_t:"Blocked",bl_un:"Unblock",bl_done:"Client unblocked",search:"Search",
  test_name:"Test client",test_pin:"Test · it's you",test_hint:"Write like a client, in any language",
  st_ai:"AI replies",st_waiting:"Waiting for you",st_human:"You're handling it",st_personal:"Personal · AI stays quiet",st_done:"Solved by AI",
  takeover:"Take over",give_back:"Hand back to AI",typing:"The AI is typing",
@@ -2044,6 +2057,10 @@ function countUp(){
 }
 
 /* ---------- Inbox ---------- */
+function archiveLinkHTML(){
+  const n = ((SRV && SRV.on && SRV.doc && SRV.doc.convos) || []).filter(c => c.archived).length;
+  return n ? `<button class="bl-link" data-act="ibFilter" data-f="archive">${ic("archive","sm")}${t("ar_t")} · ${n}</button>` : "";
+}
 function blockedHTML(){
   const bl = (SRV && SRV.on && SRV.doc && SRV.doc.blocked) || [];
   if(!bl.length) return "";
@@ -2053,7 +2070,8 @@ function convoList(){
   const st = S();
   const test = {id:"test", name:t("test_name"), ch:defCh(), status: testStatus(), human:testHuman, ts: msgs.length ? Date.now() : Date.now()+1, test:true,
     msgs: msgs.length ? msgs : [{from:"sys", text:t("test_hint")}]};
-  let list = [test, ...[...st.convos].sort((a,b) => b.ts-a.ts)];
+  if(ui.filter==="archive") return [...st.convos].filter(c => c.archived).sort((a,b) => b.ts-a.ts).filter(c => !ui.q || (c.name + " " + c.msgs.map(m => m.text).join(" ")).toLowerCase().includes(ui.q.toLowerCase()));
+  let list = [test, ...[...st.convos].filter(c => !c.archived).sort((a,b) => b.ts-a.ts)];
   if(ui.filter==="waiting") list = list.filter(c => c.status==="waiting");
   if(ui.filter==="ai") list = list.filter(c => ["ai","done"].includes(c.status) && !c.human);
   if(ui.filter==="personal") list = list.filter(c => c.status==="personal");
@@ -2094,7 +2112,7 @@ function convosHTML(list){
       <span style="min-width:0"><span class="l1"><b>${esc(c.name)}</b><span class="ch">${c.ch}</span><time>${c.test ? (msgs.length? t("now") : "") : ago(c.ts)}</time></span>
       <span class="l2">${esc(prev)}</span>
       <span class="l3">${c.test?`<span class="pin">${t("test_pin")}</span>`:""}${statusPill(c)}</span></span></button>`;
-  }).join("") + (ui.filter==="all" && !ui.q ? blockedHTML() : "");
+  }).join("") + (ui.filter==="all" && !ui.q ? archiveLinkHTML() + blockedHTML() : "") + (ui.filter==="archive" ? `<button class="bl-link" data-act="ibFilter" data-f="all">${ic("left","sm")}${t("ar_back")}</button>` : "");
 }
 function threadHTML(){
   const c = getConvo(ui.convo), st = S(); if(!c) return "";
@@ -3440,24 +3458,64 @@ ownerSend = async function(c, text, fromDraft){
   catch(e){ toast(t("err_server"), "info"); }
   refreshInbox();
 };
-ACT.cvAsk = function(el){ const a = el.dataset.a; ui.cvAsk = a ? {id: ui.convo, a} : null; refreshInbox(); };
-ACT.cvDo = async function(){
-  const ask = ui.cvAsk; if(!ask) return; ui.cvAsk = null;
+async function manageConvo(id, action){
   try{
-    const j = await api(`/api/convos/${encodeURIComponent(ask.id)}/manage`, {method:"POST", body:{action: ask.a}});
+    const j = await api(`/api/convos/${encodeURIComponent(id)}/manage`, {method:"POST", body:{action}});
     SRV.doc = j.doc; SRV.ver = j.ver; SRV.lastIds = new Set(j.doc.items.map(i => i.id));
-    ui.convo = "test"; ui.pane = "list"; ui.info = false;
-    toast(t(ask.a==="block" ? "cv_blocked" : "cv_deleted"), "check");
+    if(["delete","block","archive"].includes(action) && ui.convo===id){ ui.convo = "test"; ui.pane = "list"; ui.info = false; }
+    toast(t({delete:"cv_deleted", block:"cv_blocked", archive:"cv_archived", unarchive:"cv_unarchived", unblock:"bl_done"}[action]), "check");
   }catch(e){ toast(t("err_server"), "info"); }
   refreshInbox();
-};
-ACT.unblock = async function(el){
-  try{
-    const j = await api(`/api/convos/${encodeURIComponent(el.dataset.id)}/manage`, {method:"POST", body:{action:"unblock"}});
-    SRV.doc = j.doc; SRV.ver = j.ver; toast(t("bl_done"), "check");
-  }catch(e){ toast(t("err_server"), "info"); }
-  refreshInbox();
-};
+}
+/* press and hold a chat (or right-click) for its actions */
+function cvMenuClose(){ const m = document.getElementById("cvMenu"); if(m) m.remove(); }
+function cvMenuOpen(id, ask){
+  const c = S().convos.find(x => x.id===id); if(!c) return;
+  cvMenuClose();
+  const box = document.createElement("div"); box.id = "cvMenu";
+  const body = ask
+    ? `<p class="cvm-q">${esc(t(ask==="block"?"cv_block_q":"cv_del_q"))}</p><div class="cvm-list"><button class="danger" data-cvm="${ask}" data-yes="1">${ic(ask==="block"?"shield":"trash")}${t(ask==="block"?"cv_block":"cv_del")}</button><button class="cancel" data-cvm="close">${t("cv_no")}</button></div>`
+    : `<div class="cvm-list">
+        <button data-cvm="read">${ic("eye")}${t(c.read ? "cv_unread" : "cv_read")}</button>
+        <button data-cvm="${c.archived?"unarchive":"archive"}">${ic("archive")}${t(c.archived ? "cv_unarch" : "cv_arch")}</button>
+        <button class="danger" data-cvm="delete">${ic("trash")}${t("cv_del")}</button>
+        <button class="danger" data-cvm="block">${ic("shield")}${t("cv_block")}</button>
+        <button class="cancel" data-cvm="close">${t("cv_no")}</button></div>`;
+  box.innerHTML = `<div class="scrim" data-cvm="close"></div><div class="sheet" role="dialog"><div class="grab"></div><p class="cvm-title">${esc(c.name)}</p>${body}</div>`;
+  document.body.appendChild(box);
+  box.addEventListener("click", e => {
+    const b = e.target.closest("[data-cvm]"); if(!b) return;
+    const a = b.dataset.cvm;
+    if(a==="close") return cvMenuClose();
+    if(a==="read"){ c.read = !c.read; save(); cvMenuClose(); refreshInbox(); return; }
+    if((a==="delete" || a==="block") && !b.dataset.yes) return cvMenuOpen(id, a);
+    cvMenuClose(); manageConvo(id, a);
+  });
+}
+(() => {
+  let timer = null, startX = 0, startY = 0, row = null, fired = false;
+  const cancel = () => { clearTimeout(timer); timer = null; if(row) row.classList.remove("pressed"); row = null; };
+  document.addEventListener("pointerdown", e => {
+    const r = e.target.closest && e.target.closest('#convos [data-act="openConvo"]');
+    if(!r || r.dataset.id==="test" || !(SRV && SRV.on)) return;
+    fired = false; row = r; startX = e.clientX; startY = e.clientY;
+    timer = setTimeout(() => { fired = true; r.classList.remove("pressed"); try{ navigator.vibrate && navigator.vibrate(12); }catch(_){} cvMenuOpen(r.dataset.id); }, 480);
+    setTimeout(() => { if(timer && row===r) r.classList.add("pressed"); }, 120);
+  });
+  document.addEventListener("pointermove", e => { if(timer && (Math.abs(e.clientX-startX) > 10 || Math.abs(e.clientY-startY) > 10)) cancel(); });
+  ["pointerup","pointercancel","scroll"].forEach(ev => document.addEventListener(ev, () => { if(timer) cancel(); }, true));
+  document.addEventListener("click", e => { if(fired && e.target.closest && e.target.closest('#convos [data-act="openConvo"]')){ e.stopPropagation(); e.preventDefault(); fired = false; } }, true);
+  document.addEventListener("contextmenu", e => {
+    const r = e.target.closest && e.target.closest('#convos [data-act="openConvo"]');
+    if(!r || r.dataset.id==="test" || !(SRV && SRV.on)) return;
+    e.preventDefault(); cancel(); fired = false; cvMenuOpen(r.dataset.id);
+  });
+})();
+/* no pinch-zoom inside the app: it should feel like an installed app */
+document.addEventListener("gesturestart", e => { if(store && store.user) e.preventDefault(); });
+ACT.cvAsk = function(el){ const a = el.dataset.a; ui.cvAsk = a ? {id: ui.convo, a} : null; refreshInbox(); };
+ACT.cvDo = function(){ const ask = ui.cvAsk; if(!ask) return; ui.cvAsk = null; manageConvo(ask.id, ask.a); };
+ACT.unblock = function(el){ manageConvo(el.dataset.id, "unblock"); };
 ACT.srvDraftSend = function(){ const c = getConvo(ui.convo); if(c) ownerSend(c, $("#draftText").value.trim(), true); };
 ACT.srvDraftSkip = function(){ const c = getConvo(ui.convo); if(c){ c.draft = null; save(); refreshInbox(); } };
 ACT.setTz = function(){ let tz = ""; try{ tz = Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(e){} if(!tz) return; S().biz.tz = tz; save(); toast(`${t("saved")}: ${tz}`,"check"); render(); };
