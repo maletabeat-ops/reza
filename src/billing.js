@@ -176,6 +176,12 @@ async function saveSubscription(bizId, sub) {
 }
 
 export async function handleWebhook(event) {
+  // "thin" events from Stripe event destinations carry only a link to the object: fetch it
+  if (!event.data?.object && event.related_object?.url) {
+    const url = String(event.related_object.url).replace(/^\/v1(?=\/)/, "");
+    event = { type: event.type, data: { object: await stripe("GET", url) } };
+  }
+  event = { ...event, type: String(event.type || "").replace(/^v1\./, "") };
   const obj = event.data?.object || {};
   if (event.type === "checkout.session.completed" && obj.mode === "subscription") {
     const biz = await businessFor(obj);
