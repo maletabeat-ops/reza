@@ -197,8 +197,20 @@ export async function stripeDiagnose() {
   } catch (e) { out.configurationsError = e.message; }
   try {
     const s = await stripe("GET", "/checkout/sessions", { limit: 3 });
-    out.recentSessions = s.data.map((x) => ({ created: new Date(x.created * 1000).toISOString(), mode: x.mode, status: x.status, payment_method_types: x.payment_method_types, pmc: x.payment_method_configuration_details || null, locale: x.locale }));
+    out.recentSessions = s.data.map((x) => ({ created: new Date(x.created * 1000).toISOString(), mode: x.mode, status: x.status, payment_status: x.payment_status, subscription: x.subscription || null, client_reference_id: x.client_reference_id || null, payment_method_types: x.payment_method_types, locale: x.locale }));
   } catch (e) { out.sessionsError = e.message; }
+  try {
+    const subs = await stripe("GET", "/subscriptions", { limit: 5, status: "all" });
+    out.subscriptions = subs.data.map((x) => ({ id: x.id, status: x.status, created: new Date(x.created * 1000).toISOString(), trial_end: x.trial_end ? new Date(x.trial_end * 1000).toISOString() : null, cancel_at_period_end: x.cancel_at_period_end, biz: x.metadata?.biz || null, price: x.items?.data?.[0]?.price?.lookup_key || null }));
+  } catch (e) { out.subscriptionsError = e.message; }
+  try {
+    const ev = await stripe("GET", "/events", { limit: 10 });
+    out.events = ev.data.map((x) => ({ type: x.type, created: new Date(x.created * 1000).toISOString(), pending_webhooks: x.pending_webhooks }));
+  } catch (e) { out.eventsError = e.message; }
+  try {
+    const we = await stripe("GET", "/webhook_endpoints", { limit: 5 });
+    out.webhooks = we.data.map((x) => ({ url: x.url, status: x.status, events: x.enabled_events }));
+  } catch (e) { out.webhooksError = e.message; }
   try {
     const a = await stripe("GET", "/account");
     out.account = { country: a.country, charges_enabled: a.charges_enabled, details_submitted: a.details_submitted, card_payments: a.capabilities?.card_payments, disabled_reason: a.requirements?.disabled_reason || null, currently_due: a.requirements?.currently_due?.length || 0 };
