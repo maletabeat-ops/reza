@@ -334,7 +334,7 @@ button.is-soon{cursor:default}
 .convos{overflow-y:auto;overflow-x:hidden;padding:4px 8px 12px;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;align-content:start}
 .cv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:11px;padding:11px 10px;border-radius:14px;text-align:left;position:relative;transition:background .2s}
 .cv:hover{background:var(--surface-2)}
-.cv{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.cv,.convos,#cvMenu,#cvMenu *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .cv.pressed{background:var(--surface-2);transform:scale(.98)}
 #cvMenu .scrim{z-index:95}#cvMenu .sheet{z-index:96}
 .cvm-title{font-weight:800;font-size:16px;text-align:center;margin:0 0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3471,6 +3471,8 @@ async function manageConvo(id, action){
 function cvMenuClose(){ const m = document.getElementById("cvMenu"); if(m) m.remove(); }
 function cvMenuOpen(id, ask){
   const c = S().convos.find(x => x.id===id); if(!c) return;
+  try{ window.getSelection().removeAllRanges(); }catch(_){}
+  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
   cvMenuClose();
   const box = document.createElement("div"); box.id = "cvMenu";
   const body = ask
@@ -3511,6 +3513,7 @@ function cvMenuOpen(id, ask){
     e.preventDefault(); cancel(); fired = false; cvMenuOpen(r.dataset.id);
   });
 })();
+document.addEventListener("selectstart", e => { const n = e.target.nodeType===1 ? e.target : e.target.parentElement; if(n && n.closest && n.closest("#convos, #cvMenu")) e.preventDefault(); });
 /* no pinch-zoom inside the app: it should feel like an installed app */
 document.addEventListener("gesturestart", e => { if(store && store.user) e.preventDefault(); });
 ACT.cvAsk = function(el){ const a = el.dataset.a; ui.cvAsk = a ? {id: ui.convo, a} : null; refreshInbox(); };
