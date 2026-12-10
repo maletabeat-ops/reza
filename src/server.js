@@ -8,11 +8,12 @@ import { z } from "zod";
 import crypto from "node:crypto";
 import { initDb, q, getBusiness, updateDoc, fixRow, dataRegion } from "./db.js";
 import { sendMail, mailConfigured, mailInfo, emailLayout } from "./mail.js";
+import { sendLifecycle, trialMailsOnce, firstName, lifecycleMail } from "./lifecycle.js";
 import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
-import { buildSystem, applyDecision, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds } from "./logic.js";
+import { buildSystem, applyDecision, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
@@ -96,7 +97,7 @@ app.post("/api/auth/signup", async (c) => {
   doc.biz.cur = CURRENCIES.includes(doc.biz.cur) ? doc.biz.cur : (locale === "ru" ? "₸" : "€");
   doc.biz.mode = sphere === "beauty" ? "booking" : "request";
   Object.assign(doc, { items: [], convos: [], alerts: [], activity: [], readAt: 0, trialStart: Date.now(), team: cleanTeam(doc.team), refCode: crypto.randomBytes(5).toString("hex") });
-  for (const k of ["billing", "paidUntil", "referredBy", "refRewarded", "refMonths", "refDiscount", "trialDays", "refActive", "refBonus"]) delete doc[k];
+  for (const k of ["billing", "mails", "paidUntil", "referredBy", "refRewarded", "refMonths", "refDiscount", "trialDays", "refActive", "refBonus"]) delete doc[k];
   // invited by another master: two free months instead of one
   const ref = String(body.data.ref || "").trim().slice(0, 20);
   if (ref) {
@@ -106,9 +107,11 @@ app.post("/api/auth/signup", async (c) => {
   delete doc.paidUntil;
   let slug = slugify(doc.biz.name || name);
   if (await getBusiness("slug", slug)) slug = `${slug}-${crypto.randomBytes(2).toString("hex")}`;
+  const bizId = newId("b_");
   await q(`insert into businesses (id, user_id, slug, sphere, locale, doc, tg_code) values ($1,$2,$3,$4,$5,($6::text)::jsonb,$7)`,
-    [newId("b_"), userId, slug, sphere, locale, JSON.stringify(doc), crypto.randomBytes(8).toString("hex")]);
+    [bizId, userId, slug, sphere, locale, JSON.stringify(doc), crypto.randomBytes(8).toString("hex")]);
   startSession(c, userId);
+  sendLifecycle("welcome", bizId, { trialDays: doc.trialDays || TRIAL_DAYS }); // in the background, never blocks sign-up
   const row = await getBusiness("user", userId);
   return c.json(meJson({ id: userId, email, name }, row));
 });
@@ -142,7 +145,6 @@ const RESET_COPY = {
     btn: "Choose a new password", after: ["If you didn't ask for this, just ignore this email: your password stays the same."],
     fb: "Button not working? Copy this link into your browser:", sign: "The Réza team", why: "You're receiving this email because a password reset was requested for your address on Réza." },
 };
-const firstName = (n) => String(n || "").trim().split(/\s+/)[0].replace(/^./, (ch) => ch.toUpperCase()).slice(0, 40);
 function resetMail(loc, name, url) {
   const k = RESET_COPY[loc] || RESET_COPY.en, hello = k.hello(firstName(name));
   const legal = [process.env.LEGAL_NAME, process.env.LEGAL_ADDRESS].filter(Boolean).join(" · ");
@@ -608,6 +610,13 @@ app.get("/api/admin/instagram", auth, async (c) => {
 app.get("/api/admin/mail", auth, async (c) => {
   if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
   if (c.req.query("send") === "0") return c.json({ lastForgot, ...mailInfo() });
+  const pv = c.req.query("preview");
+  if (pv) {
+    const row = await getBusiness("id", c.get("biz").id), loc = c.req.query("lang") || row.locale, u = c.get("user");
+    const m = pv === "reset" ? resetMail(loc, u.name, `${PUBLIC_URL}/#reset=example`) : lifecycleMail(pv, loc, u.name, { trialDays: 21, daysLeft: 3, date: "31/12" });
+    if (c.req.query("send") === "1") return c.json({ sent: await sendMail(u.email, m.subject, m.text, m.html) });
+    return c.html(m.html);
+  }
   const sent = await sendMail(c.get("user").email, "Réza: test email", "This is a test email from Réza. If you can read it, email works.");
   return c.json({ sent, lastForgot, ...mailInfo() });
 });
@@ -642,7 +651,11 @@ let remindersBusy = false;
 async function runReminders() {
   if (remindersBusy) return 0;
   remindersBusy = true;
-  try { return await remindersOnce(); } finally { remindersBusy = false; }
+  try {
+    const n = await remindersOnce();
+    await trialMailsOnce().catch((e) => console.error("[mail] trial", e.message));
+    return n;
+  } finally { remindersBusy = false; }
 }
 async function remindersOnce() {
   const rows = await q(`select id, locale from businesses where sphere = 'beauty'`);

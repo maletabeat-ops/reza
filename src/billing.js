@@ -3,6 +3,7 @@
 import crypto from "node:crypto";
 import { q, updateDoc } from "./db.js";
 import { planFor, pricingFor, trialEnds } from "./logic.js";
+import { sendLifecycle } from "./lifecycle.js";
 
 const KEY = process.env.STRIPE_SECRET_KEY || "";
 const HOOK = process.env.STRIPE_WEBHOOK_SECRET || "";
@@ -159,11 +160,15 @@ async function saveSubscription(bizId, sub) {
   const item = sub.items?.data?.[0] || {};
   const periodEnd = sub.current_period_end || item.current_period_end || null; // newer API versions keep it on the item
   const paid = ["active", "trialing"].includes(sub.status);
+  let wasPastDue = false;
   await updateDoc(bizId, (d) => {
+    wasPastDue = d.billing?.status === "past_due";
     d.billing = { ...(d.billing || {}), customer: sub.customer, subscription: sub.id, status: sub.status, plan: planOfPrice(item.price), price: item.price?.lookup_key || null,
       periodEnd: periodEnd ? periodEnd * 1000 : null, cancelAtEnd: !!sub.cancel_at_period_end };
     d.paidUntil = paid && periodEnd ? periodEnd * 1000 + 3 * 864e5 : null; // three days of grace for card retries
   });
+  // a renewal failed: tell the master once, in her language, how to fix the card
+  if (sub.status === "past_due" && !wasPastDue) sendLifecycle("failed", bizId);
   // the first real payment of an invited master rewards the one who invited her (once)
   if (sub.status === "active") {
     let referrer = null;

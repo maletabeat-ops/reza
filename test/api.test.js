@@ -140,8 +140,13 @@ test("wrong password is rejected, right one logs in", async () => {
 
 test("forgotten password: a one-time link by email sets a new one", async () => {
   const saved = cookie; cookie = "";
+  await new Promise((r) => setTimeout(r, 50)); mails.length = 0; // welcome emails of earlier sign-ups
   assert.equal((await call("/api/auth/signup", { method: "POST", body: { name: "Rita", email: "rita@test.dev", password: "secret1", sphere: "beauty", locale: "fr", doc } })).status, 200);
   cookie = "";
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(mails.length, 1, "a welcome email after sign-up");
+  assert.match(mails[0].subject, /Bienvenue sur Réza/); assert.match(mails[0].htmlContent, /Ouvrir Réza/);
+  mails.length = 0;
   assert.equal((await call("/api/auth/forgot", { method: "POST", body: { email: "nobody@test.dev" } })).status, 200, "same answer for unknown accounts");
   assert.equal(mails.length, 0);
   assert.equal((await call("/api/auth/forgot", { method: "POST", body: { email: "rita@test.dev" } })).status, 200);

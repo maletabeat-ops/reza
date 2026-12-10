@@ -3,6 +3,8 @@
 const KEY = (process.env.BREVO_API_KEY || "").trim() || undefined;
 // accepts "noreply@monreza.fr" or "Réza <noreply@monreza.fr>"
 const FROM = (process.env.MAIL_FROM || "").match(/<([^>]+)>/)?.[1]?.trim() || (process.env.MAIL_FROM || "").trim() || undefined;
+// replies to "noreply@" go to the support address instead
+const REPLY_TO = (process.env.CONTACT_EMAIL || "").trim() || null;
 const BASE = process.env.MAIL_API_BASE || "https://api.brevo.com";
 export const mailConfigured = () => !!(KEY && FROM);
 
@@ -15,7 +17,8 @@ export async function sendMail(to, subject, text, htmlOverride) {
     const r = await fetch(`${BASE}/v3/smtp/email`, {
       method: "POST",
       headers: { "api-key": KEY, "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ sender: { email: FROM, name: "Réza" }, to: [{ email: to }], subject, textContent: text, htmlContent: html }),
+      body: JSON.stringify({ sender: { email: FROM, name: "Réza" }, to: [{ email: to }], subject, textContent: text, htmlContent: html,
+        ...(REPLY_TO ? { replyTo: { email: REPLY_TO, name: "Réza" } } : {}) }),
     });
     lastMail = { at: new Date().toISOString(), status: r.status, ok: r.ok, answer: (await r.text()).slice(0, 300) };
     if (!r.ok) console.error("[mail] send failed", lastMail.status, lastMail.answer);
