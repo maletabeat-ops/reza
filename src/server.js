@@ -604,7 +604,9 @@ app.post("/api/stripe/webhook", async (c) => {
 // ---------- Instagram ----------
 // Until Meta approves the app (App Review), only accounts with a role on the app can log in,
 // so the button is shown to admins only; INSTAGRAM_OPEN=1 opens it to every master.
-const igOpenFor = (email) => igConfigured() && (process.env.INSTAGRAM_OPEN === "1" || isAdmin(email));
+// INSTAGRAM_TESTERS: comma-separated emails that also get the button (e.g. the account given to Meta's reviewers)
+const igTesters = () => String(process.env.INSTAGRAM_TESTERS || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+const igOpenFor = (email) => igConfigured() && (process.env.INSTAGRAM_OPEN === "1" || isAdmin(email) || igTesters().includes(String(email || "").toLowerCase()));
 const IG_REDIRECT = () => `${PUBLIC_URL}/api/instagram/callback`;
 app.get("/api/instagram/connect", auth, (c) => {
   if (!igOpenFor(c.get("user")?.email) || !PUBLIC_URL) return c.redirect("/?ig=unavailable#integrations");
