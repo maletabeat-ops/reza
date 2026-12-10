@@ -214,6 +214,7 @@ app.put("/api/profile", auth, async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const name = String(b.name || "").trim().slice(0, 60), published = b.published;
   if (name) await q(`update users set name = $2 where id = $1`, [c.get("user").id, name]);
+  if (name) await updateDoc(c.get("biz").id, (d) => { d.biz.owner = name; }); // the AI introduces the owner by this name
   if (typeof published === "boolean") await q(`update businesses set published = $2 where id = $1`, [c.get("biz").id, published]);
   // the business speaks the owner's interface language (notifications, reminders, AI notes)
   if (["ru", "fr", "de", "en"].includes(b.locale)) await q(`update businesses set locale = $2 where id = $1`, [c.get("biz").id, b.locale]);
