@@ -2494,7 +2494,7 @@ document.addEventListener("submit", async e => {
   const f = e.target.closest && e.target.closest(".acc-form"); if(!f) return; e.preventDefault();
   const k = f.dataset.acc, err = $("#accErr"), show = (m) => { err.textContent = m; err.hidden = false; };
   try{
-    if(k === "name"){ const name = $("#accName").value.trim(); if(!name) return show(t("err_name")); await api("/api/profile", {method:"PUT", body:{name}}); store.user.name = name; if(SRV.doc && SRV.doc.biz) SRV.doc.biz.owner = name; }
+    if(k === "name"){ const name = $("#accName").value.trim(); if(!name) return show(t("err_name")); await api("/api/profile", {method:"PUT", body:{name}}); renameOwner(name); store.user.name = name; }
     if(k === "email"){ const email = $("#accEmail").value.trim(); if(!/^\S+@\S+\.\S+$/.test(email)) return show(t("err_email")); const j = await api("/api/account/email", {method:"PUT", body:{email, password:$("#accPass").value}}); store.user.email = j.email; }
     if(k === "pass"){ const password = $("#accNew").value; if(password.length < 6) return show(t("err_pass")); await api("/api/account/password", {method:"PUT", body:{current:$("#accCur").value, password}}); }
     save(); ui.acc = ""; render(); toast(t("acc_saved"), "check");
@@ -3430,8 +3430,9 @@ document.addEventListener("submit", async e => {
 const _logout = ACT.logout;
 ACT.logout = async function(el){ if(!SRV.on) return _logout(el); try{ await api("/api/auth/logout", {method:"POST"}); }catch(e){} store.user = null; SRV.doc = null; SRV.me = null; ui.authMode = "login"; go("login"); };
 const _vert = ACT.vert; ACT.vert = function(el){ if(SRV.on){ toast(t("srv_sphere_fixed"), "info"); return; } _vert(el); };
-document.addEventListener("submit", e => { if(e.target.id === "profForm" && SRV.on){ const nm = $("#pfName").value.trim(); if(nm && SRV.doc && SRV.doc.biz) SRV.doc.biz.owner = nm; api("/api/profile", {method:"PUT", body:{name:nm}}).catch(() => {}); } });
+document.addEventListener("submit", e => { if(e.target.id === "profForm" && SRV.on){ const nm = $("#pfName").value.trim(); if(nm) renameOwner(nm); api("/api/profile", {method:"PUT", body:{name:nm}}).catch(() => {}); } });
 
+function renameOwner(name){ const d = SRV.doc; if(!d || !d.biz) return; const prev = [store.user && store.user.name, d.biz.owner].map(x => String(x||"").trim().toLowerCase()).filter(Boolean); d.biz.owner = name; for(const s of (d.team && d.team.staff) || []) if(prev.includes(String(s.name||"").trim().toLowerCase())) s.name = name; }
 /* AI on the server (test chat and price import) */
 async function srvAI(){
   const existing = chatItemId ? S().items.find(i => i.id===chatItemId) : null;

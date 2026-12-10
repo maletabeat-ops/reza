@@ -96,6 +96,7 @@ app.post("/api/auth/signup", async (c) => {
   doc.biz.tz = typeof doc.biz.tz === "string" && tzOk(doc.biz.tz) ? doc.biz.tz : TZ_DEFAULT[locale];
   doc.biz.cur = CURRENCIES.includes(doc.biz.cur) ? doc.biz.cur : (locale === "ru" ? "₸" : "€");
   doc.biz.mode = sphere === "beauty" ? "booking" : "request";
+  if (name) doc.biz.owner = name;
   Object.assign(doc, { items: [], convos: [], alerts: [], activity: [], readAt: 0, trialStart: Date.now(), team: cleanTeam(doc.team), refCode: crypto.randomBytes(5).toString("hex") });
   for (const k of ["billing", "mails", "paidUntil", "referredBy", "refRewarded", "refMonths", "refDiscount", "trialDays", "refActive", "refBonus"]) delete doc[k];
   // invited by another master: two free months instead of one
@@ -214,7 +215,14 @@ app.put("/api/profile", auth, async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const name = String(b.name || "").trim().slice(0, 60), published = b.published;
   if (name) await q(`update users set name = $2 where id = $1`, [c.get("user").id, name]);
-  if (name) await updateDoc(c.get("biz").id, (d) => { d.biz.owner = name; }); // the AI introduces the owner by this name
+  if (name) {
+    const prev = [c.get("user").name, c.get("biz").doc?.biz?.owner].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean);
+    await updateDoc(c.get("biz").id, (d) => {
+      d.biz.owner = name; // the AI introduces the owner by this name
+      // the owner is usually also a master in the team list; rename that entry too
+      for (const s of d.team?.staff || []) if (prev.includes(String(s.name || "").trim().toLowerCase())) s.name = name;
+    });
+  }
   if (typeof published === "boolean") await q(`update businesses set published = $2 where id = $1`, [c.get("biz").id, published]);
   // the business speaks the owner's interface language (notifications, reminders, AI notes)
   if (["ru", "fr", "de", "en"].includes(b.locale)) await q(`update businesses set locale = $2 where id = $1`, [c.get("biz").id, b.locale]);
