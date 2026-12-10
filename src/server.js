@@ -7,7 +7,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import crypto from "node:crypto";
 import { initDb, q, getBusiness, updateDoc, fixRow, dataRegion } from "./db.js";
-import { sendMail, mailConfigured, mailInfo } from "./mail.js";
+import { sendMail, mailConfigured, mailInfo, emailLayout } from "./mail.js";
 import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
@@ -123,13 +123,33 @@ app.post("/api/auth/login", async (c) => {
 });
 // "Forgot password": the link goes by email, and also to the owner's Telegram when it is linked.
 // The answer is the same whether or not the account exists.
-const RESET_SUBJ = { ru: "Сброс пароля Réza", fr: "Réinitialisation du mot de passe Réza", de: "Réza-Passwort zurücksetzen", en: "Réza password reset" };
-const RESET_MSG = {
-  ru: (u) => `Сброс пароля Réza. Ссылка действует 30 минут:\n${u}\n\nЕсли это были не вы, просто проигнорируйте.`,
-  fr: (u) => `Réinitialisation du mot de passe Réza. Lien valable 30 minutes :\n${u}\n\nSi ce n'était pas vous, ignorez ce message.`,
-  de: (u) => `Réza-Passwort zurücksetzen. Der Link gilt 30 Minuten:\n${u}\n\nWaren Sie das nicht, ignorieren Sie diese Nachricht.`,
-  en: (u) => `Réza password reset. The link is valid for 30 minutes:\n${u}\n\nIf this wasn't you, just ignore it.`,
+const RESET_SUBJ = { ru: "Сброс пароля Réza", fr: "Réinitialisez votre mot de passe Réza", de: "Ihr Réza-Passwort zurücksetzen", en: "Reset your Réza password" };
+const RESET_COPY = {
+  ru: { hello: (n) => n ? `Здравствуйте, ${n}!` : "Здравствуйте!", pre: "Ссылка для нового пароля, действует 30 минут.",
+    lines: ["Мы получили запрос на сброс пароля вашего аккаунта Réza.", "Нажмите на кнопку, чтобы придумать новый пароль. Ссылка действует 30 минут."],
+    btn: "Задать новый пароль", after: ["Если вы не запрашивали сброс, просто проигнорируйте это письмо: ваш пароль останется прежним."],
+    fb: "Кнопка не работает? Скопируйте ссылку в браузер:", sign: "Команда Réza", why: "Вы получили это письмо, потому что для вашего адреса запросили сброс пароля в Réza." },
+  fr: { hello: (n) => n ? `Bonjour ${n},` : "Bonjour,", pre: "Votre lien pour un nouveau mot de passe, valable 30 minutes.",
+    lines: ["Nous avons reçu une demande de réinitialisation du mot de passe de votre compte Réza.", "Cliquez sur le bouton pour choisir un nouveau mot de passe. Le lien est valable 30 minutes."],
+    btn: "Choisir un nouveau mot de passe", after: ["Si vous n'êtes pas à l'origine de cette demande, ignorez simplement cet e-mail : votre mot de passe ne change pas."],
+    fb: "Le bouton ne fonctionne pas ? Copiez ce lien dans votre navigateur :", sign: "L'équipe Réza", why: "Vous recevez cet e-mail car une réinitialisation du mot de passe a été demandée pour votre adresse sur Réza." },
+  de: { hello: (n) => n ? `Hallo ${n},` : "Hallo,", pre: "Ihr Link für ein neues Passwort, 30 Minuten gültig.",
+    lines: ["Wir haben eine Anfrage zum Zurücksetzen des Passworts für Ihr Réza-Konto erhalten.", "Klicken Sie auf die Schaltfläche, um ein neues Passwort festzulegen. Der Link ist 30 Minuten gültig."],
+    btn: "Neues Passwort festlegen", after: ["Wenn Sie das nicht angefordert haben, ignorieren Sie diese E-Mail einfach: Ihr Passwort bleibt unverändert."],
+    fb: "Die Schaltfläche funktioniert nicht? Kopieren Sie diesen Link in Ihren Browser:", sign: "Ihr Réza-Team", why: "Sie erhalten diese E-Mail, weil für Ihre Adresse bei Réza ein neues Passwort angefordert wurde." },
+  en: { hello: (n) => n ? `Hi ${n},` : "Hi,", pre: "Your link for a new password, valid for 30 minutes.",
+    lines: ["We received a request to reset the password of your Réza account.", "Click the button to choose a new password. The link is valid for 30 minutes."],
+    btn: "Choose a new password", after: ["If you didn't ask for this, just ignore this email: your password stays the same."],
+    fb: "Button not working? Copy this link into your browser:", sign: "The Réza team", why: "You're receiving this email because a password reset was requested for your address on Réza." },
 };
+const firstName = (n) => String(n || "").trim().split(/\s+/)[0].replace(/^./, (ch) => ch.toUpperCase()).slice(0, 40);
+function resetMail(loc, name, url) {
+  const k = RESET_COPY[loc] || RESET_COPY.en, hello = k.hello(firstName(name));
+  const legal = [process.env.LEGAL_NAME, process.env.LEGAL_ADDRESS].filter(Boolean).join(" · ");
+  const html = emailLayout({ lang: loc, preheader: k.pre, hello, lines: k.lines, button: { label: k.btn, url }, after: [...k.after, k.sign], fallback: k.fb, footer: [k.why, legal, "monreza.fr"] });
+  const text = [hello, "", ...k.lines, "", url, "", ...k.after, "", k.sign].join("\n");
+  return { subject: RESET_SUBJ[loc] || RESET_SUBJ.en, text, html };
+}
 const forgotAt = new Map();
 let lastForgot = null; // for the admin mail check, no addresses kept
 app.post("/api/auth/forgot", async (c) => {
@@ -142,10 +162,11 @@ app.post("/api/auth/forgot", async (c) => {
   const row = u && (await getBusiness("user", u.id));
   lastForgot = { at: new Date().toISOString(), accountFound: !!u, publicUrl: !!PUBLIC_URL, sent: null };
   if (u && PUBLIC_URL) {
-    const loc = RESET_MSG[row?.locale] ? row.locale : "en";
-    const text = RESET_MSG[loc](`${PUBLIC_URL}/#reset=${makeResetToken(u.id, u.pass)}`);
-    lastForgot.sent = await sendMail(u.email, RESET_SUBJ[loc], text);
-    if (row?.tg_owner_chat) await sendText(row.tg_owner_chat, text);
+    // the master's working language; the page's language only if the business has none
+    const loc = RESET_COPY[row?.locale] ? row.locale : RESET_COPY[b.lang] ? b.lang : "en";
+    const m = resetMail(loc, u.name, `${PUBLIC_URL}/#reset=${makeResetToken(u.id, u.pass)}`);
+    lastForgot.sent = await sendMail(u.email, m.subject, m.text, m.html);
+    if (row?.tg_owner_chat) await sendText(row.tg_owner_chat, m.text);
   }
   return c.json({ ok: true, mail });
 });

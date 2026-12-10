@@ -3370,7 +3370,7 @@ ACT.forgot = async function(el){
   if(!/^\S+@\S+\.\S+$/.test(email)) return show(t("fg_need"));
   if(btn?.disabled) return;
   try{
-    const j = await api("/api/auth/forgot", {method:"POST", body:{email}});
+    const j = await api("/api/auth/forgot", {method:"POST", body:{email, lang}});
     show(j && j.mail === false ? t("fg_nomail") : t("fg_sent"), j && j.mail !== false);
   }catch(e){ return show(t("err_server")); }
   // the server accepts one request per minute: count down, then offer to send again
