@@ -7,7 +7,7 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import crypto from "node:crypto";
 import { initDb, q, getBusiness, updateDoc, fixRow, dataRegion } from "./db.js";
-import { sendMail, mailConfigured } from "./mail.js";
+import { sendMail, mailConfigured, mailInfo } from "./mail.js";
 import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
@@ -580,6 +580,12 @@ app.get("/api/admin/backup", auth, async (c) => {
 app.get("/api/admin/instagram", auth, async (c) => {
   if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
   return c.json(await igDiagnose());
+});
+// send a test email to the admin and show what Brevo answered
+app.get("/api/admin/mail", auth, async (c) => {
+  if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
+  const sent = await sendMail(c.get("user").email, "Réza: test email", "This is a test email from Réza. If you can read it, email works.");
+  return c.json({ sent, ...mailInfo() });
 });
 app.get("/api/admin/stripe", auth, async (c) => {
   if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
