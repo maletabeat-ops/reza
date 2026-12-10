@@ -161,7 +161,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
     c.msgs.push({ from: "client", text, ts: Date.now() });
     delete c.archived; // a new message brings the chat back from the archive
     if (ch === "TG") c.bizConn = opts.bizConn || null;
-    if (opts.igsid) { c.igsid = opts.igsid; c.lastClientTs = Date.now(); }
+    if (opts.igsid) { c.igsid = opts.igsid; c.lastClientTs = Date.now(); if (who && c.name !== who) c.name = who; }
     c.ts = Date.now();
     if (c.msgs.length > 200) c.msgs = c.msgs.slice(-200);
   });

@@ -179,7 +179,8 @@ async function handleEvent(ours, entryId, igsid, text, ownerWrote) {
   }
   const row = await getBusiness("id", acc.business_id);
   const known = row?.doc.convos.find((c) => c.id === convoId);
-  const who = known?.name || (await senderName(acc, igsid));
+  const fresh = await senderName(acc, igsid); // the client may have renamed their Instagram account
+  const who = fresh.startsWith("Instagram ·") ? (known?.name || fresh) : fresh;
   const result = await handleClientMessage(acc.business_id, null, who, text.slice(0, 2000), {
     ch: "IG", convoId, igsid, send: (t) => igSend(igId, igsid, t),
   }).catch((e) => ({ error: e.message }));
