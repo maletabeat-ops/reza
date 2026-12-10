@@ -286,6 +286,28 @@ app.post("/api/convos/:id/reply", auth, async (c) => {
   return c.json({ doc, ver });
 });
 
+// Owner deletes a conversation and/or blocks the client: a blocked client is ignored (no AI reply, no notification)
+app.post("/api/convos/:id/manage", auth, async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const action = String(b.action || ""), id = String(c.req.param("id")).slice(0, 120);
+  if (!["delete", "block", "unblock"].includes(action)) return bad(c, "bad_action");
+  const { doc, ver } = await updateDoc(c.get("biz").id, (d) => {
+    d.blocked = Array.isArray(d.blocked) ? d.blocked : [];
+    const conv = d.convos.find((x) => x.id === id);
+    if (action === "block" && !d.blocked.some((x) => x.id === id)) {
+      d.blocked.push({ id, name: String(conv?.name || b.name || id).slice(0, 80), ch: conv?.ch || "", ts: Date.now() });
+      d.blocked = d.blocked.slice(-500);
+    }
+    if (action === "unblock") d.blocked = d.blocked.filter((x) => x.id !== id);
+    if (action === "delete" || action === "block") { // blocking also removes the chat from the inbox
+      d.convos = d.convos.filter((x) => x.id !== id);
+      d.alerts = d.alerts.filter((a) => a.convo !== id);
+      if (d.notes) delete d.notes[id];
+    }
+  });
+  return c.json({ doc, ver });
+});
+
 // AI in the dashboard: the test chat and the price import
 app.post("/api/ai/test", auth, async (c) => {
   const b = await c.req.json().catch(() => ({}));

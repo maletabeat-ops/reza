@@ -152,6 +152,8 @@ async function handleBizMessage(m) {
 export async function handleClientMessage(businessId, chatId, who, text, opts = {}) {
   const ch = opts.ch || "TG", convoId = opts.convoId || "tg" + chatId;
   const send = opts.send || ((t) => sendText(chatId, t, opts.bizConn || null));
+  const pre = await getBusiness("id", businessId); // the owner blocked this client: ignore silently
+  if ((pre?.doc.blocked || []).some((x) => x.id === convoId)) return "blocked by owner";
   // 1) store the message
   const { doc, row } = await updateDoc(businessId, (doc) => {
     let c = doc.convos.find((x) => x.id === convoId);
