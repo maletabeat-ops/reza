@@ -25,6 +25,8 @@ export function mergeDoc(server, client, deletedItems = []) {
   out.biz.mode = server.biz.mode;
   out.biz.cur = CURRENCIES.includes(client.biz?.cur) && (client.biz.cur !== "₽" || server.biz.cur === "₽") ? client.biz.cur : server.biz.cur;
   out.biz.tz = validTz(client.biz?.tz) ? client.biz.tz : server.biz.tz;
+  // the owner's photo: a small square JPEG/PNG/WebP made in the browser, nothing else
+  if (out.biz.photo !== undefined && !(typeof out.biz.photo === "string" && out.biz.photo.length < 400_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(out.biz.photo))) delete out.biz.photo;
   if (client.team !== undefined) out.team = cleanTeam(client.team);
 
   const gone = new Set(deletedItems);

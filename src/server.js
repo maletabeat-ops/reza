@@ -22,7 +22,7 @@ import { demoReply, demoSalon } from "./demo.js";
 import { lockedDoc, blockedDoc } from "./access.js";
 import { countryOf, isBlockedCountry } from "./geo.js";
 import { CURRENCIES } from "./geo.js";
-import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, refreshTier, payingFriends, validWebhook, handleWebhook as handleStripeWebhook, stripeDiagnose } from "./billing.js";
+import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, refreshTier, payingFriends, validWebhook, handleWebhook as handleStripeWebhook, stripeDiagnose, setCancelAtEnd } from "./billing.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram, igDiagnose, igLog } from "./instagram.js";
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
@@ -523,6 +523,12 @@ app.post("/api/billing/checkout", auth, async (c) => {
 app.post("/api/billing/portal", auth, async (c) => {
   if (!stripeConfigured() || !PUBLIC_URL) return bad(c, "billing_unavailable", 503);
   try { const url = await portalUrl(await getBusiness("id", c.get("biz").id), PUBLIC_URL); return url ? c.json({ url }) : bad(c, "no_customer", 404); }
+  catch (err) { return billingErr(c, err); }
+});
+app.post("/api/billing/cancel", auth, async (c) => {
+  if (!stripeConfigured()) return bad(c, "billing_unavailable", 503);
+  const b = await c.req.json().catch(() => ({}));
+  try { return (await setCancelAtEnd(await getBusiness("id", c.get("biz").id), !b.resume)) ? c.json({ ok: true }) : bad(c, "no_subscription", 404); }
   catch (err) { return billingErr(c, err); }
 });
 app.post("/api/billing/sync", auth, async (c) => {

@@ -205,3 +205,12 @@ export async function stripeDiagnose() {
   } catch (e) { out.accountError = e.message; }
   return out;
 }
+
+// Cancel at the end of the paid (or trial) period, or undo that; nothing is charged after a cancel.
+export async function setCancelAtEnd(row, cancel) {
+  const id = row.doc.billing?.subscription;
+  if (!id) return false;
+  const sub = await stripe("POST", `/subscriptions/${id}`, { cancel_at_period_end: cancel ? "true" : "false" });
+  await saveSubscription(row.id, sub);
+  return true;
+}

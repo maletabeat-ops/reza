@@ -176,6 +176,8 @@ button.is-soon{cursor:default}
 .avatar{--h:330;width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(140deg,hsl(var(--h) 70% 62%),hsl(calc(var(--h) + 30) 65% 44%));position:relative}
 .avatar.sm{width:30px;height:30px;font-size:12px}
 .avatar.lg{width:64px;height:64px;font-size:24px}
+.pf-ava{position:relative;cursor:pointer;display:inline-block;border-radius:50%}.pf-ava img.avatar{object-fit:cover;padding:0;background:var(--surface-2)}.pf-ava .pf-cam{position:absolute;right:-4px;bottom:-4px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);color:var(--text);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.linkbtn{background:none;border:0;padding:0;font:inherit;font-size:12.5px;color:var(--text-2);text-decoration:underline;cursor:pointer}
 .avatar.ink{background:var(--text);color:var(--bg)}
 .avatar .on{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:var(--ok);border:2px solid var(--surface)}
 
@@ -2417,7 +2419,7 @@ function pageProfile(){
     ${pageHead(t("pf_t"), t("pf_sub"))}
     <div class="two">
       <section class="card">
-        <div class="profile-hero">${avatar(u.name,"lg")}<div><h2 style="font-size:24px">${esc(u.name)}</h2><p class="muted">${esc(u.email)} · ${t("pf_role")}</p><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="pill ai">Pro</span><span class="pill line">${esc(S().biz.name)}</span></div></div></div>
+        <div class="profile-hero">${SRV && SRV.on ? pfPhoto(u) : avatar(u.name,"lg")}<div><h2 style="font-size:24px">${esc(u.name)}</h2><p class="muted">${esc(u.email)} · ${t("pf_role")}</p><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="pill ai">Pro</span><span class="pill line">${esc(S().biz.name)}</span></div></div></div>
         ${SRV && SRV.on ? `<div class="card-pad" style="display:grid;gap:12px;border-top:1px solid var(--line)"><p class="muted">${t("pf_in_set")}</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" data-act="go" data-r="settings">${ic("gear","sm")}${t("n_settings")}</button><button class="btn" type="button" data-act="logout">${ic("logout","sm")}${t("logout")}</button><button class="btn btn-ghost" type="button" data-act="delAccount" style="color:var(--hot)">${ic("x","sm")}${t("del_acc")}</button></div></div>` : ""}
         <form id="profForm" class="card-pad" style="display:grid;gap:12px;border-top:1px solid var(--line);${SRV && SRV.on ? "display:none" : ""}">
           <label class="field"><span>${t("pf_name")}</span><input class="input" id="pfName" value="${esc(u.name)}" autocomplete="name"></label>
@@ -3853,7 +3855,7 @@ function billingBlock(cur, left){
   if(live){
     html += b.cancelAtEnd ? note(fillN(t("pl_cancel_at"), {d: day(b.periodEnd)})) : b.status === "past_due" ? note(t("pl_past_due"), true)
       : note(fillN(t(b.status === "trialing" ? "pl_trialing" : "pl_active"), {d: day(b.periodEnd)}));
-    html += `<div style="display:flex;flex-wrap:wrap;gap:8px">${b.plan && b.plan !== cur.id ? `<button class="btn btn-primary" data-act="billSync">${fillN(t("pl_update"), {p: t("pl_names")[cur.id]})}</button>` : ""}<button class="btn ${b.plan && b.plan !== cur.id ? "" : "btn-primary"}" data-act="billPortal">${ic("card","sm")}${t("pl_manage")}</button></div>`;
+    html += `<div style="display:flex;flex-wrap:wrap;gap:8px">${b.plan && b.plan !== cur.id ? `<button class="btn btn-primary" data-act="billSync">${fillN(t("pl_update"), {p: t("pl_names")[cur.id]})}</button>` : ""}<button class="btn ${b.plan && b.plan !== cur.id ? "" : "btn-primary"}" data-act="billPortal">${ic("card","sm")}${t("pl_manage")}</button>${b.cancelAtEnd ? `<button class="btn" data-act="billResume">${ic("refresh","sm")}${PFX_T().resume}</button>` : `<button class="btn btn-ghost" data-act="billCancel" style="color:#FFB3C7">${ic("x","sm")}${PFX_T().cancel}</button>`}</div><div id="billCancelBox"></div>`;
   } else {
     if(b.status === "canceled") html += note(t("pl_canceled"));
     html += `<button class="btn btn-primary" data-act="billPay" style="justify-self:start">${ic("card","sm")}${t("pl_pay")}</button>${note(left > 2 ? t("pl_pay_note") : t("pl_auto"))}`;
@@ -3865,6 +3867,48 @@ async function billGo(path){
   catch(e){ toast(t("pl_err"), "info"); }
 }
 Object.assign(ACT, { billPay(){ billGo("/api/billing/checkout"); }, billPortal(){ billGo("/api/billing/portal"); }, billSync(){ billGo("/api/billing/sync"); } });
+
+/* cancel or resume the subscription right from the profile; the photo of the owner */
+IC.camera = '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>';
+const PFX = {
+  ru:{cancel:"Отменить подписку",resume:"Возобновить подписку",cq:"Отменить подписку? Списаний больше не будет. Réza работает до {d}, потом встанет на паузу. Возобновить можно в любой момент.",cyes:"Да, отменить",cno:"Не отменять",cdone:"Подписка отменена",rdone:"Подписка снова активна",ph:"Изменить фото",phdel:"Убрать фото",phdone:"Фото обновлено",pherr:"Не удалось открыть фото"},
+  fr:{cancel:"Résilier l'abonnement",resume:"Reprendre l'abonnement",cq:"Résilier l'abonnement ? Plus aucun prélèvement. Réza fonctionne jusqu'au {d}, puis se met en pause. Vous pouvez reprendre à tout moment.",cyes:"Oui, résilier",cno:"Garder",cdone:"Abonnement résilié",rdone:"Abonnement réactivé",ph:"Changer la photo",phdel:"Retirer la photo",phdone:"Photo mise à jour",pherr:"Impossible d'ouvrir la photo"},
+  de:{cancel:"Abo kündigen",resume:"Abo fortsetzen",cq:"Abo kündigen? Es wird nichts mehr abgebucht. Réza läuft bis {d} und pausiert dann. Sie können jederzeit fortsetzen.",cyes:"Ja, kündigen",cno:"Behalten",cdone:"Abo gekündigt",rdone:"Abo wieder aktiv",ph:"Foto ändern",phdel:"Foto entfernen",phdone:"Foto aktualisiert",pherr:"Foto konnte nicht geöffnet werden"},
+  en:{cancel:"Cancel subscription",resume:"Resume subscription",cq:"Cancel the subscription? No more charges. Réza keeps working until {d}, then pauses. You can resume any time.",cyes:"Yes, cancel",cno:"Keep it",cdone:"Subscription cancelled",rdone:"Subscription active again",ph:"Change photo",phdel:"Remove photo",phdone:"Photo updated",pherr:"Couldn't open the photo"},
+};
+const PFX_T = () => PFX[lang] || PFX.en;
+async function billCancelGo(resume){
+  try{ await api("/api/billing/cancel", {method:"POST", body:{resume: !!resume}}); applyMe(await api("/api/me")); toast(resume ? PFX_T().rdone : PFX_T().cdone, "check"); render(); }
+  catch(e){ toast(t("pl_err"), "info"); }
+}
+Object.assign(ACT, {
+  billCancel(){
+    const box = $("#billCancelBox"); if(!box) return;
+    const b = (SRV.me && SRV.me.plan && SRV.me.plan.billing) || {}, d = b.periodEnd ? new Intl.DateTimeFormat(loc(), {day:"numeric", month:"long", year:"numeric"}).format(new Date(b.periodEnd)) : "—";
+    box.innerHTML = `<div style="display:grid;gap:10px;padding:12px;border-radius:12px;background:rgba(255,255,255,.06)"><p style="margin:0;font-size:14px">${esc(fillN(PFX_T().cq, {d}))}</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="billCancelYes" style="color:var(--hot)">${PFX_T().cyes}</button><button class="btn btn-primary" data-act="billCancelNo">${PFX_T().cno}</button></div></div>`;
+  },
+  billCancelNo(){ const box = $("#billCancelBox"); if(box) box.innerHTML = ""; },
+  billCancelYes(){ billCancelGo(false); },
+  billResume(){ billCancelGo(true); },
+  photoDel(){ delete S().biz.photo; save(); render(); },
+});
+function pfPhoto(u){
+  const ph = S().biz && S().biz.photo;
+  return `<div style="display:grid;gap:6px;justify-items:center"><label class="pf-ava" title="${esc(PFX_T().ph)}"><input type="file" accept="image/*" hidden data-photo="1">${ph ? `<img class="avatar lg" src="${esc(ph)}" alt="">` : avatar(u.name,"lg")}<span class="pf-cam">${ic("camera","sm")}</span></label>${ph ? `<button class="linkbtn" data-act="photoDel">${PFX_T().phdel}</button>` : ""}</div>`;
+}
+document.addEventListener("change", (e) => {
+  const inp = e.target.closest && e.target.closest("input[data-photo]"); if(!inp || !inp.files || !inp.files[0]) return;
+  const f = inp.files[0], url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => {
+    const n = 320, c = document.createElement("canvas"), side = Math.min(img.naturalWidth, img.naturalHeight);
+    c.width = c.height = n;
+    c.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, n, n);
+    URL.revokeObjectURL(url);
+    S().biz.photo = c.toDataURL("image/jpeg", 0.85); save(); render(); toast(PFX_T().phdone, "check");
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast(PFX_T().pherr, "info"); };
+  img.src = url;
+});
 
 
 /* =====================================================================
