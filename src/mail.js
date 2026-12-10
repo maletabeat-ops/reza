@@ -1,7 +1,8 @@
 // Transactional email through Brevo (French provider, data in the EU). Needs BREVO_API_KEY and
 // MAIL_FROM (an address on a domain verified in Brevo). Without them, mailConfigured() is false.
 const KEY = process.env.BREVO_API_KEY;
-const FROM = process.env.MAIL_FROM;
+// accepts "noreply@monreza.fr" or "Réza <noreply@monreza.fr>"
+const FROM = (process.env.MAIL_FROM || "").match(/<([^>]+)>/)?.[1]?.trim() || (process.env.MAIL_FROM || "").trim() || undefined;
 const BASE = process.env.MAIL_API_BASE || "https://api.brevo.com";
 export const mailConfigured = () => !!(KEY && FROM);
 
