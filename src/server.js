@@ -220,7 +220,7 @@ app.put("/api/profile", auth, async (c) => {
     await updateDoc(c.get("biz").id, (d) => {
       d.biz.owner = name; // the AI introduces the owner by this name
       // the owner is usually also a master in the team list; rename that entry too
-      for (const s of d.team?.staff || []) if (prev.includes(String(s.name || "").trim().toLowerCase())) s.name = name;
+      for (const s of d.team?.staff || []) if (s.me || prev.includes(String(s.name || "").trim().toLowerCase())) { s.name = name; s.me = true; }
     });
   }
   if (typeof published === "boolean") await q(`update businesses set published = $2 where id = $1`, [c.get("biz").id, published]);

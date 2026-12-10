@@ -13,6 +13,7 @@ export function cleanTeam(team) {
     services: (Array.isArray(x?.services) ? x.services : []).slice(0, 60).map((v) => str(v, 80)).filter(Boolean),
     off: (Array.isArray(x?.off) ? x.off : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6),
     active: x?.active !== false,
+    ...(x?.me === true ? { me: true } : {}), // the owner's own entry
   })).filter((x) => x.name);
   return { kind: team.kind === "salon" ? "salon" : "solo", staff };
 }
