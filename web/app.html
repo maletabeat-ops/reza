@@ -3264,7 +3264,7 @@ async function srvInit(){
     const bill = new URLSearchParams(location.search).get("billing");
     if(bill){
       history.replaceState(null, "", location.pathname + location.hash);
-      if(bill === "ok") setTimeout(async () => { try{ applyMe(await api("/api/me")); }catch(e){} toast(t("pl_ok"), "check"); render(); }, 2500); // the webhook usually lands within a second or two
+      if(bill === "ok") setTimeout(async () => { try{ await api("/api/billing/refresh", {method:"POST", body:{}}); }catch(e){} try{ applyMe(await api("/api/me")); }catch(e){} toast(t("pl_ok"), "check"); render(); }, 1200); // ask Stripe directly, the webhook may be late or missing
       else setTimeout(() => toast(t("pl_cancel_t"), "info"), 400);
     }
     const igr = new URLSearchParams(location.search).get("ig");
@@ -3682,6 +3682,11 @@ pageProfile = function(){
   loadPub();
   const html = _pageProfile();
   if(!SRV.on || !SRV.me) return html;
+  const bb = (SRV.me.plan && SRV.me.plan.billing) || {};
+  if(bb.customer && !["active","trialing","past_due"].includes(bb.status) && !SRV.billRefreshed){
+    SRV.billRefreshed = true;
+    api("/api/billing/refresh", {method:"POST", body:{}}).then(async j => { if(j && j.status){ applyMe(await api("/api/me")); if(route === "profile") render(); } }).catch(() => {});
+  }
   const cur = planNow(), pl = SRV.me.plan || {}, left = Math.ceil(((pl.trialEnds||Date.now()) - Date.now()) / 864e5);
   const card = `<section class="dark-card plan" style="display:grid;gap:14px">
     <div class="eyebrow" style="color:var(--accent-2)">${t("pl_t")}</div>

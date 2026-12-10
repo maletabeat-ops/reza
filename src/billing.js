@@ -226,3 +226,16 @@ export async function setCancelAtEnd(row, cancel) {
   await saveSubscription(row.id, sub);
   return true;
 }
+
+// Read the subscription straight from Stripe (does not depend on the webhook) and keep only the newest live one,
+// so a second checkout can never lead to two charges.
+export async function refreshFromStripe(row) {
+  const customer = row.doc.billing?.customer;
+  if (!customer) return null;
+  const subs = (await stripe("GET", "/subscriptions", { customer, status: "all", limit: 20 })).data.sort((a, b) => b.created - a.created);
+  const live = subs.filter((x) => ["active", "trialing", "past_due"].includes(x.status));
+  for (const extra of live.slice(1)) await stripe("DELETE", `/subscriptions/${extra.id}`);
+  const keep = live[0] || subs[0];
+  if (keep) await saveSubscription(row.id, keep);
+  return keep?.status || null;
+}
