@@ -135,7 +135,8 @@ async function senderName(acc, igsid) {
 
 // One webhook delivery may hold several events; each sender is handled in order.
 const queues = new Map();
-export const igLog = { webhooks: [], subscribe: null };
+export const igLog = { webhooks: [], events: [], subscribe: null };
+const noteEvent = (x) => { igLog.events.unshift({ at: new Date().toISOString(), ...x }); igLog.events.length = Math.min(igLog.events.length, 20); };
 const note = (x) => { igLog.webhooks.unshift({ at: new Date().toISOString(), ...x }); igLog.webhooks.length = Math.min(igLog.webhooks.length, 20); };
 export async function handleWebhook(payload) {
   note({ object: payload?.object, entries: (payload?.entry || []).map((e) => ({ id: String(e.id), messaging: (e.messaging || []).length, changes: (e.changes || []).map((ch) => ch.field) })) });
@@ -146,11 +147,11 @@ export async function handleWebhook(payload) {
     const events = [...(entry.messaging || []), ...(entry.changes || []).filter((ch) => ch.field === "messages" && ch.value).map((ch) => ch.value)];
     for (const ev of events) {
       const m = ev.message;
-      if (!m || typeof m.text !== "string" || m.is_deleted || m.is_unsupported) continue;
-      if (m.mid && seenMids.has(m.mid)) continue; // Meta retries deliveries
+      if (!m || typeof m.text !== "string" || m.is_deleted || m.is_unsupported) { noteEvent({ skipped: m ? "not text (photo/sticker/deleted)" : "no message (read/reaction)", keys: Object.keys(ev) }); continue; }
+      if (m.mid && seenMids.has(m.mid)) { noteEvent({ skipped: "duplicate" }); continue; } // Meta retries deliveries
       remember(seenMids, m.mid);
       const echo = !!m.is_echo;
-      if (echo && isOurEcho(String((ev.sender?.id) || igId), String(ev.recipient?.id), m.mid, m.text)) continue; // our own AI reply
+      if (echo && isOurEcho(String((ev.sender?.id) || igId), String(ev.recipient?.id), m.mid, m.text)) { noteEvent({ skipped: "echo of our reply" }); continue; } // our own AI reply
       const client = String(echo ? ev.recipient?.id : ev.sender?.id);
       const ours = String((echo ? ev.sender?.id : ev.recipient?.id) || igId);
       const key = ours + ":" + client;
@@ -163,7 +164,7 @@ export async function handleWebhook(payload) {
 async function handleEvent(ours, entryId, igsid, text, ownerWrote) {
   const acc = (await q(`select * from ig_accounts where ig_id = $1 or ig_id = $2 order by (ig_id = $1) desc limit 1`, [ours, entryId]))[0];
   const igId = acc?.ig_id;
-  if (!acc) return;
+  if (!acc) { noteEvent({ result: "no connected account for " + ours + "/" + entryId }); return; }
   const convoId = "ig" + igsid;
   if (ownerWrote) { // the owner answered from the Instagram app: keep it and pause the AI here
     await updateDoc(acc.business_id, (d) => {
@@ -173,14 +174,16 @@ async function handleEvent(ours, entryId, igsid, text, ownerWrote) {
       if (d.guard?.pause !== false && !c.human) { c.human = true; c.msgs.push({ from: "sys", text: "note_takeover", key: true, ts: Date.now() }); }
       c.ts = Date.now();
     });
+    noteEvent({ result: "owner wrote from Instagram: AI paused in this chat" });
     return;
   }
   const row = await getBusiness("id", acc.business_id);
   const known = row?.doc.convos.find((c) => c.id === convoId);
   const who = known?.name || (await senderName(acc, igsid));
-  await handleClientMessage(acc.business_id, null, who, text.slice(0, 2000), {
+  const result = await handleClientMessage(acc.business_id, null, who, text.slice(0, 2000), {
     ch: "IG", convoId, igsid, send: (t) => igSend(igId, igsid, t),
-  });
+  }).catch((e) => ({ error: e.message }));
+  noteEvent({ client: igsid.slice(-4), result });
 }
 
 // System-user tokens from Unified login do not expire. If a configuration was made with an expiry,
@@ -210,5 +213,5 @@ export async function igDiagnose() {
       profile: me, subscribedApps: subs, conversations: convos,
       token: dbg.data ? { type: dbg.data.type, valid: dbg.data.is_valid, scopes: dbg.data.scopes, expires: dbg.data.expires_at } : dbg });
   }
-  return { configured: igConfigured(), graph: GRAPH, lastSubscribe: igLog.subscribe, recentWebhooks: igLog.webhooks, accounts };
+  return { configured: igConfigured(), graph: GRAPH, lastSubscribe: igLog.subscribe, recentWebhooks: igLog.webhooks, recentEvents: igLog.events, accounts };
 }

@@ -166,7 +166,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
 
   // 2) the owner is handling it, the AI is paused, it is working hours and the owner answers then,
   //    or the free trial is over without a subscription (the AI pauses, the owner is told why once a week)
-  if (await isBlocked(row)) return; // no service in Russia and Belarus
+  if (await isBlocked(row)) return "blocked_region"; // no service in Russia and Belarus
   const locked = await isLocked(row);
   if (locked && !(doc.lockNotifiedAt > Date.now() - 7 * 864e5)) { // at most once a week
     await updateDoc(businessId, (d) => { d.lockNotifiedAt = Date.now(); });
@@ -179,7 +179,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
       d.alerts.push({ id: uid(), type: "handoff", name: c.name, ts: Date.now(), convo: c.id });
     });
     await notifyOwner(row, [T.n_wait(convo.name, text.slice(0, 120))]);
-    return;
+    return "owner_turn: " + [locked && "subscription/trial locked", doc.paused && "AI paused", convo.human && "owner took over this chat", !locked && !doc.paused && !convo.human && "off-hours rule"].filter(Boolean).join(", ");
   }
 
   // 3) ask the AI
@@ -193,7 +193,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
       c.draft = { ...decision, ts: Date.now() }; c.read = false; c.status = "waiting";
     });
     await notifyOwner(row, [T.n_draft(convo.name)]);
-    return;
+    return "draft (suggest mode)";
   }
 
   let out = { reply: "", notify: [] };
@@ -220,7 +220,8 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
     if (out.reply) c.msgs.push({ from: "bot", text: out.reply, ts: Date.now(), src: decision.sources || [], ...(decision.failed ? { basic: true } : {}) });
     if (decision.note) c.note = decision.note;
   });
-  if (out.reply) await send(out.reply);
+  const sent = out.reply ? await send(out.reply) : null;
   await notifyOwner(row, out.notify);
   if (out.reply && doc.referredBy && !doc.refActive) await rewardActivation(businessId).catch((e) => console.error("[referral]", e.message));
+  return !out.reply || decision.failed ? `${out.reply ? "sent fallback, " : "no reply "} (ai ${decision.failed ? "failed: " + (decision.error || "unknown") : "action " + decision.action})${out.reply ? " send=" + JSON.stringify(sent).slice(0, 200) : ""}` : { replied: true, aiFailed: !!decision.failed, send: sent };
 }

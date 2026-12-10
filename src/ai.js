@@ -41,17 +41,18 @@ async function structured(system, messages, schema, maxTokens = 8000) {
 export async function decide(system, messages) {
   if (process.env.REZA_FAKE_AI === "1") return fakeDecision(messages); // tests only
   const safe = { reply: "", action: "handoff", sources: [], note: "AI unavailable", booking: null, request: null, failed: true };
-  if (!aiConfigured() || !messages.length) return safe;
+  if (!aiConfigured()) return { ...safe, error: "no ANTHROPIC_API_KEY" };
+  if (!messages.length) return { ...safe, error: "no messages" };
   try {
     const out = await structured(system, messages, DECISION_SCHEMA);
-    if (out.refused) return safe;
+    if (out.refused) return { ...safe, error: "refused" };
     const parsed = Decision.safeParse(out.json);
-    return parsed.success ? parsed.data : safe;
+    return parsed.success ? parsed.data : { ...safe, error: "invalid answer" };
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) console.error("[ai] rate limited");
     else if (err instanceof Anthropic.APIError) console.error(`[ai] API error ${err.status}: ${err.message}`);
     else console.error("[ai]", err);
-    return safe;
+    return { ...safe, error: String(err.status ? `API ${err.status}: ${err.message}` : err.message || err).slice(0, 300) };
   }
 }
 
