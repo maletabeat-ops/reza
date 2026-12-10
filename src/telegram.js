@@ -223,5 +223,5 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
   const sent = out.reply ? await send(out.reply) : null;
   await notifyOwner(row, out.notify);
   if (out.reply && doc.referredBy && !doc.refActive) await rewardActivation(businessId).catch((e) => console.error("[referral]", e.message));
-  return !out.reply || decision.failed ? `${out.reply ? "sent fallback, " : "no reply "} (ai ${decision.failed ? "failed: " + (decision.error || "unknown") : "action " + decision.action})${out.reply ? " send=" + JSON.stringify(sent).slice(0, 200) : ""}` : { replied: true, aiFailed: !!decision.failed, send: sent };
+  return !out.reply || decision.failed ? `${out.reply ? "sent fallback, " : "no reply "} (ai ${decision.failed ? "failed: " + (decision.error || "unknown") : "action " + decision.action})${out.reply ? " send=" + String(JSON.stringify(sent ?? null)).slice(0, 200) : ""}` : { replied: true, aiFailed: !!decision.failed, send: sent };
 }
