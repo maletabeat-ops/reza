@@ -757,7 +757,7 @@ test("the app can be installed on a phone", async () => {
 test("the web app is served", async () => {
   const r = await fetch(BASE + "/");
   assert.equal(r.status, 200);
-  assert.match(await r.text(), /<title>Réza<\/title>/);
+  assert.match(await r.text(), /<title>Réza — /);
   const red = await fetch(BASE + `/m/anything`, { redirect: "manual" });
   assert.equal(red.status, 302);
 });
