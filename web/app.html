@@ -4134,7 +4134,7 @@ function admHealth(h){
     ${row(h.ai, "ai", h.ai ? L.on : L.off)}${row(h.mail, "mail", h.mail ? L.on : L.off)}${row(h.ig && h.igOpen, "ig", !h.ig ? L.off : h.igOpen ? L.on : L.igr)}
     ${row(r.dbEU, "db", r.db ? `${r.db}${r.dbCity ? " · " + r.dbCity : ""}` : L.unk)}${row(r.appEU, "app", r.app || L.unk)}${row(r.eu, "eu", r.eu ? L.eu_on : L.eu_off)}</ul></section>`;
 }
-ACT.admReload = function(){ ADM.data = null; OUT.data = null; render(); };
+ACT.admReload = function(){ ADM.data = null; OUT.data = null; OUT.err = false; render(); };
 /* prospecting e-mails: import contacts, edit the two letters, start/pause; sending runs on the server */
 const OUT_T = {
   ru:{t:"Рассылки",sub:"Письма мастерам и салонам: по чуть-чуть в будни с 9 до 18 (Париж), одно повторное письмо, ссылка «отписаться» в каждом. Ответы приходят вам на почту.",run:"Идёт",pause:"На паузе",start:"Запустить",stop:"Пауза",now:"Отправить порцию сейчас",
@@ -4151,11 +4151,12 @@ const OUT_T = {
     imp:"Add contacts",impP:"One per line: e-mail; first name; salon; city; lang (fr/ru/en). E-mail alone is fine. Duplicates and existing users are skipped.",impB:"Add",lang:"Default language",
     list:"Contacts",none:"Nothing yet",mRep:"Replied",mStop:"Don't write",mQ:"Queue",del:"Delete",nomail:"Gmail for outreach is not connected: add OUTREACH_SMTP_USER and OUTREACH_SMTP_PASS in Render.",via:"Sending from",lastErr:"Last Gmail error",added:(a,b)=>`Added: ${a}, skipped: ${b}`,sentN:(n)=>`Sent: ${n}`,
     st:{queued:"queued",sent1:"1st sent",sent2:"follow-up sent",replied:"replied",joined:"signed up",unsub:"unsubscribed",stop:"do not write",error:"error"}}};
-const OUT = {data:null, loading:false, lg:"fr", prev:""};
+const OUT = {data:null, loading:false, err:false, lg:"fr", prev:""};
 const OT = (k) => (lang === "ru" ? OUT_T.ru : OUT_T.en)[k];
-function outLoad(){ if(OUT.loading) return; OUT.loading = true; api("/api/admin/outreach").then(j => { OUT.data = j; }).catch(() => {}).finally(() => { OUT.loading = false; if(route === "admin") render(); }); }
+function outLoad(){ if(OUT.loading || OUT.err) return; OUT.loading = true; api("/api/admin/outreach").then(j => { OUT.data = j; }).catch(() => { OUT.err = true; }).finally(() => { OUT.loading = false; if(route === "admin") render(); }); }
 function admOutreach(){
-  if(!OUT.data){ outLoad(); return `<section class="card card-pad"><div class="card-h"><h3>${OT("t")}</h3></div><p class="muted">…</p></section>`; }
+  if(!OUT.data){ outLoad(); return `<section class="card card-pad"><div class="card-h"><h3>${OT("t")}</h3></div>${OUT.err ? `<p class="err">${t("err_server")}</p><button class="btn btn-sm" data-act="outRetry">${ic("refresh","sm")}</button>` : `<p class="muted">…</p>`}</section>`; }
+
   const d = OUT.data, S0 = d.stats, c = d.cfg, tp = c.tpl[OUT.lg] || {}, fd = (x) => x ? new Date(x).toLocaleDateString(loc(), {day:"2-digit", month:"2-digit"}) : "—";
   const tile = (n, l) => `<div class="card card-pad" style="display:grid;gap:2px;padding:12px 14px"><b class="num" style="font-size:22px">${nf(n)}</b><span class="muted" style="font-size:12.5px">${esc(l)}</span></div>`;
   const stPill = (st) => `<span class="pill ${st==="joined"||st==="replied"?"ok":st==="error"||st==="unsub"?"warn":st==="queued"?"line":"ai"}">${esc(OT("st")[st]||st)}</span>`;
@@ -4186,6 +4187,7 @@ function admOutreach(){
 }
 const outCfgBody = () => ({perDay: +$("#outPer").value, followDays: +$("#outFol").value, fromName: $("#outFrom").value, tpl: {[OUT.lg]: {s1: $("#outS1").value, b1: $("#outB1").value, s2: $("#outS2").value, b2: $("#outB2").value}}});
 const outReload = async () => { OUT.data = await api("/api/admin/outreach"); render(); };
+ACT.outRetry = function(){ OUT.err = false; render(); };
 ACT.outToggle = async function(){ try{ await api("/api/admin/outreach/cfg", {method:"PUT", body:{active: !OUT.data.cfg.active}}); await outReload(); }catch(e){ toast(t("err_server")); } };
 ACT.outNow = async function(){ try{ const r = await api("/api/admin/outreach/send-now", {method:"POST", body:{}}); toast(OT("sentN")(r.sent), "check"); await outReload(); }catch(e){ toast(t("err_server")); } };
 ACT.outLg = function(el){ OUT.lg = el.dataset.v; OUT.prev = ""; render(); };

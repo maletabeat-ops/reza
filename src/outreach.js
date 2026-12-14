@@ -34,6 +34,8 @@ export async function migrateOutreach() {
     last_at timestamptz, opened_at timestamptz, clicked_at timestamptz,
     created_at timestamptz not null default now())`);
   await q(`create table if not exists outreach_cfg (id int primary key, cfg jsonb not null)`);
+  // an early version stored the settings as a JSON string that grew on every save: start clean
+  await q(`delete from outreach_cfg where jsonb_typeof(cfg) <> 'object' or length(cfg::text) > 100000`);
 }
 
 const DEFAULT_TPL = {
@@ -46,10 +48,14 @@ const DEFAULT_TPL = {
 };
 const DEFAULT = { active: false, perDay: 30, followDays: 4, fromName: "Viktor de Réza", tpl: DEFAULT_TPL, day: "", sentToday: 0 };
 export async function getCfg() {
-  const r = (await q(`select cfg from outreach_cfg where id = 1`))[0]?.cfg || {};
-  return { ...DEFAULT, ...r, tpl: { ...DEFAULT_TPL, ...(r.tpl || {}) } };
+  let r = (await q(`select cfg from outreach_cfg where id = 1`))[0]?.cfg || {};
+  if (typeof r === "string") { try { r = JSON.parse(r); } catch { r = {}; } }
+  if (!r || typeof r !== "object") r = {};
+  const pick = Object.fromEntries(Object.keys(DEFAULT).filter((k) => k in r).map((k) => [k, r[k]])); // known keys only
+  const tpl = Object.fromEntries(Object.keys(DEFAULT_TPL).map((lg) => [lg, { ...DEFAULT_TPL[lg], ...((r.tpl && typeof r.tpl[lg] === "object") ? r.tpl[lg] : {}) }]));
+  return { ...DEFAULT, ...pick, tpl };
 }
-const saveCfg = (cfg) => q(`insert into outreach_cfg (id, cfg) values (1, $1) on conflict (id) do update set cfg = excluded.cfg`, [JSON.stringify(cfg)]);
+const saveCfg = (cfg) => q(`insert into outreach_cfg (id, cfg) values (1, ($1::text)::jsonb) on conflict (id) do update set cfg = excluded.cfg`, [JSON.stringify(cfg)]);
 export async function setCfg(b) {
   const cfg = await getCfg();
   if (typeof b.active === "boolean") cfg.active = b.active;
