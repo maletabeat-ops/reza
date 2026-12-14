@@ -125,7 +125,7 @@ export async function importContacts(text, defLang = "fr") {
     const parts = line.split(/[;\t,]/).map((x) => x.trim());
     const email = parts.find((x) => EMAIL.test(x))?.toLowerCase();
     if (!email) { if (line.trim()) skipped++; continue; }
-    const rest = parts.filter((x) => x && x.toLowerCase() !== email);
+    const rest = parts.filter((x) => x.toLowerCase() !== email); // keep empty fields so "e-mail; ; salon" leaves the name blank
     const lang = ["fr", "ru", "en"].includes((rest[3] || "").toLowerCase()) ? rest[3].toLowerCase() : defLang;
     const user = (await q(`select 1 from users where email = $1`, [email])).length;
     const r = await q(`insert into outreach (email, first, salon, city, lang, status, token) values ($1,$2,$3,$4,$5,$6,$7) on conflict (email) do nothing returning id`,
