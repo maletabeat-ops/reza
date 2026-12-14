@@ -13,7 +13,7 @@ import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
-import { buildSystem, applyDecision, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS } from "./logic.js";
+import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
@@ -377,7 +377,7 @@ app.post("/api/public/masters/:slug/book", async (c) => {
   const row = await getBusiness("slug", c.req.param("slug"));
   if (!row || !row.published || blockedDoc(row.doc, "")) return bad(c, "not_found", 404);
   const b = body.data, T = tx(row.locale);
-  let note = null, itemId = null;
+  let note = null, itemId = null, dep = null;
   const res = await updateDoc(row.id, (d) => {
     const svc = d.biz.services[b.svc]; if (!svc) throw Object.assign(new Error("svc"), { code: "invalid" });
     const now = Date.now();
@@ -388,7 +388,7 @@ app.post("/api/public/masters/:slug/book", async (c) => {
       if (!slot) throw Object.assign(new Error("slot"), { code: "slot_taken" });
       const staff = slot.staff ? activeStaff(d).find((s) => s.id === slot.staff[0]) : null;
       itemId = uid();
-      d.items.push({ id: itemId, kind: "booking", client: b.name, phone: b.phone, service: svc.name, price: svc.price, date: b.date, time: b.time, ...(staff ? { staff: staff.id, staffName: staff.name } : {}), source: "RZ", status: "new", example: false, createdAt: now });
+      d.items.push({ id: itemId, kind: "booking", client: b.name, phone: b.phone, service: svc.name, price: svc.price, date: b.date, time: b.time, ...(staff ? { staff: staff.id, staffName: staff.name } : {}), source: "RZ", status: "new", example: false, ...((dep = depositOf(d)) ? { deposit: true, depAmt: dep.amt } : {}), createdAt: now });
       d.alerts.push({ id: uid(), type: "book", name: b.name, x: `${b.date.slice(8)}.${b.date.slice(5, 7)} ${b.time}`, ts: now });
       d.activity.push({ kind: "book", name: b.name, x: svc.name, ts: now });
       note = T.n_book(`${b.name} (${b.phone}, ${T.web})`, staff ? `${svc.name} · ${staff.name}` : svc.name, fmtDay(b.date, row.locale), b.time);
@@ -404,7 +404,38 @@ app.post("/api/public/masters/:slug/book", async (c) => {
   }).catch((e) => ({ error: e.code || "invalid" }));
   if (res.error) return bad(c, res.error, res.error === "slot_taken" ? 409 : 400);
   await notifyOwner(row, [note]);
-  return c.json({ ok: true, id: itemId });
+  return c.json({ ok: true, id: itemId, ...(dep ? { deposit: dep } : {}) });
+});
+
+// ---------- calendar subscription (Google / Apple / Outlook): a private .ics address ----------
+app.post("/api/calendar/link", auth, async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const row = await updateDoc(c.get("biz").id, (d) => { if (!d.calToken || b.reset) d.calToken = crypto.randomBytes(18).toString("hex"); });
+  return c.json({ url: `${PUBLIC_URL || new URL(c.req.url).origin}/cal/${row.doc.calToken}.ics` });
+});
+const icsText = (v) => String(v ?? "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
+const icsFold = (l) => { const out = []; let x = l; while (Buffer.byteLength(x) > 74) { let n = 74; while (Buffer.byteLength(x.slice(0, n)) > 74) n--; out.push(x.slice(0, n)); x = " " + x.slice(n); } out.push(x); return out.join("\r\n"); };
+export function buildIcs(doc) {
+  const tz = doc.biz.tz || "Europe/Paris", cur = doc.biz.cur || "€", stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const dt = (date, time) => date.replace(/-/g, "") + "T" + time.replace(":", "") + "00";
+  const end = (date, time, min) => { const [h, m] = time.split(":").map(Number), t = h * 60 + m + min, dd = new Date(date + "T00:00:00Z"); dd.setUTCMinutes(t); return dd.toISOString().slice(0, 10).replace(/-/g, "") + "T" + dd.toISOString().slice(11, 16).replace(":", "") + "00"; };
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Reza//Calendar//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${icsText("Réza · " + (doc.biz.name || ""))}`, `X-WR-TIMEZONE:${tz}`, "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"];
+  for (const i of doc.items || []) {
+    if (i.kind !== "booking" || i.example || i.status === "cancelled" || !/^\d{4}-\d{2}-\d{2}$/.test(i.date || "") || !/^\d{2}:\d{2}$/.test(i.time || "")) continue;
+    const svc = (doc.biz.services || []).find((s) => s.name === i.service), min = Math.max(15, Math.min(600, +svc?.duration || 60));
+    const desc = [i.client, i.phone, i.staffName, i.price ? `${i.price} ${cur}` : "", i.deposit ? (i.depPaid ? "Deposit paid" : "Deposit pending") : ""].filter(Boolean).join(" · ");
+    lines.push("BEGIN:VEVENT", `UID:${i.id}@reza`, `DTSTAMP:${stamp}`, `DTSTART;TZID=${tz}:${dt(i.date, i.time)}`, `DTEND;TZID=${tz}:${end(i.date, i.time, min)}`,
+      icsFold(`SUMMARY:${icsText(`${i.service} — ${i.client}`)}`), icsFold(`DESCRIPTION:${icsText(desc)}`), `STATUS:${i.status === "confirmed" ? "CONFIRMED" : "TENTATIVE"}`, "END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n") + "\r\n";
+}
+app.get("/cal/:file", async (c) => {
+  const token = String(c.req.param("file")).replace(/\.ics$/, "");
+  if (!/^[a-f0-9]{36}$/.test(token)) return c.text("not found", 404);
+  const row = (await q(`select doc from businesses where doc->>'calToken' = $1 limit 1`, [token]))[0];
+  if (!row) return c.text("not found", 404);
+  return c.body(buildIcs(typeof row.doc === "string" ? JSON.parse(row.doc) : row.doc), 200, { "content-type": "text/calendar; charset=utf-8", "cache-control": "no-store" });
 });
 
 // ---------- Telegram ----------

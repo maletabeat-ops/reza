@@ -202,6 +202,44 @@ test("public catalogue lists the business and books a free slot once", async () 
   assert.equal(st.json.doc.items.filter((i) => i.source === "RZ").length, 1);
 });
 
+test("calendar feed: private link lists the bookings, a wrong token is 404", async () => {
+  const link = await call("/api/calendar/link", { method: "POST", body: {} });
+  assert.equal(link.status, 200);
+  const url = new URL(link.json.url);
+  assert.match(url.pathname, /^\/cal\/[a-f0-9]{36}\.ics$/);
+  const r = await fetch(BASE + url.pathname);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-type"), /text\/calendar/);
+  const ics = await r.text();
+  assert.match(ics, /BEGIN:VCALENDAR/); assert.match(ics, /SUMMARY:Manicure — Client/);
+  assert.equal((await call("/api/calendar/link", { method: "POST", body: {} })).json.url, link.json.url, "same link until reset");
+  assert.equal((await fetch(BASE + "/cal/" + "0".repeat(36) + ".ics")).status, 404);
+  const again = await call("/api/calendar/link", { method: "POST", body: { reset: true } });
+  assert.notEqual(again.json.url, link.json.url);
+  assert.equal((await fetch(BASE + url.pathname)).status, 404, "old link stops working");
+});
+
+test("deposit: owner's link and amount are sent after a booking; bad links are dropped", async () => {
+  const d = (await call("/api/state")).json.doc;
+  d.guard.deposit = true; d.biz.payLink = "javascript:alert(1)"; d.biz.depAmt = 20;
+  assert.equal((await call("/api/state", { method: "PUT", body: { doc: d, deleted: [] } })).json.doc.biz.payLink, "", "non-https link removed");
+  d.biz.payLink = "https://buy.stripe.com/test_123";
+  const saved = (await call("/api/state", { method: "PUT", body: { doc: d, deleted: [] } })).json.doc;
+  assert.equal(saved.biz.payLink, "https://buy.stripe.com/test_123"); assert.equal(saved.biz.depAmt, 20);
+  const m = (await call("/api/public/masters")).json.masters.find((x) => x.slug === slug);
+  const sl = m.free[m.free.length - 1];
+  const r = await call(`/api/public/masters/${slug}/book`, { method: "POST", body: { name: "Dep Client", phone: "+7 900 111 22 33", svc: 0, date: sl.date, time: sl.time } });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.deposit.amt, 20); assert.equal(r.json.deposit.link, "https://buy.stripe.com/test_123");
+  const st = (await call("/api/state")).json.doc;
+  const it = st.items.find((i) => i.client === "Dep Client");
+  assert.equal(it.deposit, true); assert.equal(it.depAmt, 20);
+  it.depPaid = true; it.status = "confirmed";
+  const after = (await call("/api/state", { method: "PUT", body: { doc: st, deleted: [] } })).json.doc;
+  assert.equal(after.items.find((i) => i.client === "Dep Client").depPaid, true);
+  st.guard.deposit = false; await call("/api/state", { method: "PUT", body: { doc: after.guard ? { ...after, guard: { ...after.guard, deposit: false } } : st, deleted: [] } });
+});
+
 test("Telegram: client starts a chat, the AI books, the owner replies", async () => {
   await tgUpdate(555, `/start ${slug}`);
   const m = (await call("/api/public/masters")).json.masters.find((x) => x.slug === slug);

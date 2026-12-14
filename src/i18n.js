@@ -1,6 +1,7 @@
 // Server-side texts: Telegram messages to clients and owners, in the business language.
 export const TX = {
   ru: {
+    dep: (a, c, l) => `💳 Чтобы закрепить время, внесите предоплату ${a} ${c}: ${l}\nЗапись подтверждается после оплаты.`,
     hello: (biz) => `Здравствуйте! 👋 Это ИИ-администратор «${biz}». Напишите, что вас интересует: цены, свободное время, запись.`,
     no_biz: (url) => `Здравствуйте! Это Reza. Чтобы написать мастеру, откройте его страницу в каталоге: ${url}`,
     owner_linked: (biz) => `Готово ✅ Сюда будут приходить уведомления «${biz}»: новые записи, заявки и вопросы, которые ИИ передал вам.`,
@@ -27,6 +28,7 @@ export const TX = {
     biz_off: "Reza отключена от вашего Telegram. Подключить снова можно в любой момент.",
   },
   fr: {
+    dep: (a, c, l) => `💳 Pour réserver le créneau, merci de régler un acompte de ${a} ${c} : ${l}\nLe rendez-vous est confirmé après le paiement.`,
     hello: (biz) => `Bonjour ! 👋 Ici l'assistante IA de « ${biz} ». Écrivez-moi : prix, disponibilités, réservation.`,
     no_biz: (url) => `Bonjour ! Ici Reza. Pour écrire à un pro, ouvrez sa page dans le catalogue : ${url}`,
     owner_linked: (biz) => `C'est fait ✅ Vous recevrez ici les notifications de « ${biz} » : rendez-vous, demandes et questions transmises par l'IA.`,
@@ -53,6 +55,7 @@ export const TX = {
     biz_off: "Reza est déconnectée de votre Telegram. Vous pouvez la reconnecter à tout moment.",
   },
   de: {
+    dep: (a, c, l) => `💳 Um den Termin zu sichern, leisten Sie bitte eine Anzahlung von ${a} ${c}: ${l}\nDer Termin gilt nach der Zahlung als bestätigt.`,
     hello: (biz) => `Hallo! 👋 Hier ist die KI-Assistenz von „${biz}“. Schreiben Sie mir: Preise, freie Termine, Buchung.`,
     no_biz: (url) => `Hallo! Hier ist Reza. Um einem Profi zu schreiben, öffnen Sie seine Seite im Katalog: ${url}`,
     owner_linked: (biz) => `Erledigt ✅ Hier erhalten Sie die Benachrichtigungen von „${biz}“: Termine, Aufträge und Fragen, die die KI an Sie übergibt.`,
@@ -79,6 +82,7 @@ export const TX = {
     biz_off: "Reza ist von Ihrem Telegram getrennt. Sie können sie jederzeit wieder verbinden.",
   },
   en: {
+    dep: (a, c, l) => `💳 To secure your time, please pay a deposit of ${a} ${c}: ${l}\nThe booking is confirmed once paid.`,
     hello: (biz) => `Hello! 👋 This is the AI assistant of “${biz}”. Write to me: prices, availability, booking.`,
     no_biz: (url) => `Hello! This is Réza. To write to a pro, open their page in the catalogue: ${url}`,
     owner_linked: (biz) => `Done ✅ Notifications for “${biz}” will arrive here: new appointments, requests and questions the AI passed to you.`,

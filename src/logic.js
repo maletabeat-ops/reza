@@ -113,6 +113,9 @@ export const DECISION_SCHEMA = {
 const LANG = { ru: "Russian", fr: "French", de: "German", en: "English" };
 const WD = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
+// Deposit (prepayment): on when the owner switched it on and gave a payment link and an amount.
+export const depositOf = (doc) => (doc.guard?.deposit && doc.biz?.payLink && doc.biz?.depAmt > 0 ? { amt: doc.biz.depAmt, link: doc.biz.payLink, cur: doc.biz.cur || "€" } : null);
+
 // System prompt describing the business. The same rules as the in-browser demo.
 export function buildSystem(doc, { locale, channel = "Telegram", existing = null, needPhone = false }) {
   const b = doc.biz, isBooking = b.mode === "booking", now = localNow(b.tz || "Europe/Moscow");
@@ -156,7 +159,7 @@ ${slots}
 BOOKING
 - To book you need a service from the list, a free slot from the list and the client's first name.${needPhone ? " This chat is the only contact with the client, so also ask for a phone number and write it after the name in booking.name, e.g. \"Anna (+33 6 12 34 56 78)\"." : ""} Ask for what is missing, one question at a time. Propose at most 3 slots at once.
 ${team.length ? `- Each free slot lists in [brackets] the masters free then. Check that the master does the service. Put the chosen master's name in booking.staff and name the master in your confirmation. If the client wants a specific master, offer only that master's slots.\n` : `- Leave booking.staff empty.\n`}- Set action "book" (with "booking") only when service + slot + name are known and the client agreed. Confirm in the reply and say a reminder will come the day before.${doc.guard?.deposit ? "\n- After confirming a booking, say that a link to pay a 20% deposit will follow." : ""}
-- To move a booking, set "book" with the new slot (the old one is released). To cancel, action "cancel".
+- To move a booking, set "book" with the new slot (the old one is released). To cancel, action "cancel".${depositOf(doc) ? `\n- A deposit of ${depositOf(doc).amt} ${depositOf(doc).cur} secures each booking. When you confirm a booking, mention it briefly; the payment link is added to your message automatically, never write a link yourself.` : ""}
 ${existing ? `THIS CLIENT ALREADY HAS: ${existing.service}, ${existing.date} ${existing.time}, name ${existing.client}.` : "This client has no booking yet."}
 Set "request" to null.`;
   } else {
@@ -197,7 +200,8 @@ export function applyDecision(doc, convo, res, { locale, source = "TG", chatId =
         const name = String(bk.name || convo.name).slice(0, 60);
         const staff = slot.staff ? activeStaff(doc).find((s) => s.id === slot.staff[0]) : null;
         const label = staff ? `${svc.name} · ${staff.name}` : svc.name;
-        doc.items.push({ id: uid(), kind: "booking", client: name, service: svc.name, price: svc.price, date, time, ...(staff ? { staff: staff.id, staffName: staff.name } : {}), source, status: "new", example: false, convo: convo.id, chatId, bizConn, deposit: !!doc.guard?.deposit, createdAt: now });
+        doc.items.push({ id: uid(), kind: "booking", client: name, service: svc.name, price: svc.price, date, time, ...(staff ? { staff: staff.id, staffName: staff.name } : {}), source, status: "new", example: false, convo: convo.id, chatId, bizConn, ...(depositOf(doc) ? { deposit: true, depAmt: depositOf(doc).amt } : {}), createdAt: now });
+        if (depositOf(doc)) reply = (reply ? reply + "\n\n" : "") + T.dep(depositOf(doc).amt, depositOf(doc).cur, depositOf(doc).link);
         doc.alerts.push({ id: uid(), type: "book", name, x: `${fmtShort(date)} ${time}`, ts: now });
         doc.activity.push({ kind: "book", name, x: `${label}, ${fmtShort(date)} ${time}`, ts: now });
         notify.push(T.n_book(name, label, fmtDay(date, locale), time));

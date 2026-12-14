@@ -29,6 +29,9 @@ export function mergeDoc(server, client, deletedItems = []) {
   out.biz.tz = validTz(client.biz?.tz) ? client.biz.tz : server.biz.tz;
   // the owner's photo: a small square JPEG/PNG/WebP made in the browser, nothing else
   if (out.biz.photo !== undefined && !(typeof out.biz.photo === "string" && out.biz.photo.length < 400_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(out.biz.photo))) delete out.biz.photo;
+  // deposit: the owner's own payment link (https only) and a fixed amount
+  out.biz.payLink = /^https:\/\/[^\s"'<>]{4,300}$/.test(String(out.biz.payLink || "")) ? out.biz.payLink : "";
+  out.biz.depAmt = Math.max(0, Math.min(10000, Math.round(+out.biz.depAmt || 0)));
   if (client.team !== undefined) out.team = cleanTeam(client.team);
 
   const gone = new Set(deletedItems);
