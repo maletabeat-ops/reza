@@ -200,7 +200,7 @@ export function applyDecision(doc, convo, res, { locale, source = "TG", chatId =
         const name = String(bk.name || convo.name).slice(0, 60);
         const staff = slot.staff ? activeStaff(doc).find((s) => s.id === slot.staff[0]) : null;
         const label = staff ? `${svc.name} · ${staff.name}` : svc.name;
-        doc.items.push({ id: uid(), kind: "booking", client: name, service: svc.name, price: svc.price, date, time, ...(staff ? { staff: staff.id, staffName: staff.name } : {}), source, status: "new", example: false, convo: convo.id, chatId, bizConn, ...(depositOf(doc) ? { deposit: true, depAmt: depositOf(doc).amt } : {}), createdAt: now });
+        doc.items.push({ id: uid(), kind: "booking", client: name, service: svc.name, price: svc.price, date, time, ...(staff ? { staff: staff.id, staffName: staff.name } : {}), source, status: "new", example: false, convo: convo.id, chatId, bizConn, ...(convo.phone ? { phone: convo.phone } : {}), ...(depositOf(doc) ? { deposit: true, depAmt: depositOf(doc).amt } : {}), createdAt: now });
         if (depositOf(doc)) reply = (reply ? reply + "\n\n" : "") + T.dep(depositOf(doc).amt, depositOf(doc).cur, depositOf(doc).link);
         doc.alerts.push({ id: uid(), type: "book", name, x: `${fmtShort(date)} ${time}`, ts: now });
         doc.activity.push({ kind: "book", name, x: `${label}, ${fmtShort(date)} ${time}`, ts: now });

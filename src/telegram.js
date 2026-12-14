@@ -162,6 +162,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
     delete c.archived; // a new message brings the chat back from the archive
     if (ch === "TG") c.bizConn = opts.bizConn || null;
     if (opts.igsid) { c.igsid = opts.igsid; c.lastClientTs = Date.now(); if (who && c.name !== who) c.name = who; }
+    if (opts.waId) { c.waId = opts.waId; c.phone = opts.phone; c.lastClientTs = Date.now(); if (who && c.name !== who) c.name = who; }
     c.ts = Date.now();
     if (c.msgs.length > 200) c.msgs = c.msgs.slice(-200);
   });
@@ -187,7 +188,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
 
   // 3) ask the AI
   const existing = doc.items.find((i) => i.convo === convoId && i.status !== "cancelled") || null;
-  const system = buildSystem(doc, { locale, channel: { IG: "Instagram Direct", WEB: "the chat on the business's Reza booking page", TG: "Telegram" }[ch] || "Telegram", existing, needPhone: ch === "WEB" });
+  const system = buildSystem(doc, { locale, channel: { IG: "Instagram Direct", WA: "WhatsApp", WEB: "the chat on the business's Reza booking page", TG: "Telegram" }[ch] || "Telegram", existing, needPhone: ch === "WEB" });
   const decision = await decide(system, toMessages(convo.msgs));
 
   if (doc.mode === "suggest" && !decision.failed && decision.action !== "ignore") {

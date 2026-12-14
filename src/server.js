@@ -24,6 +24,7 @@ import { lockedDoc, blockedDoc } from "./access.js";
 import { countryOf, isBlockedCountry } from "./geo.js";
 import { CURRENCIES } from "./geo.js";
 import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, refreshTier, payingFriends, validWebhook, handleWebhook as handleStripeWebhook, stripeDiagnose, setCancelAtEnd, refreshFromStripe } from "./billing.js";
+import { waConfigured, waVerifyToken, waClientConfig, connectWhatsApp, disconnectWhatsApp, waSend, waPhoneForBusiness, handleWaWebhook, migrateWhatsApp, waLog } from "./whatsapp.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram, igDiagnose, igLog } from "./instagram.js";
 
 const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
@@ -55,7 +56,7 @@ function meJson(user, row) {
     business: {
       slug: row.slug, sphere: row.sphere, locale: row.locale, published: row.published,
       tgLinked: !!row.tg_owner_chat, tgCode: row.tg_code, botUsername: getBotUsername(),
-      aiReady: aiConfigured(), telegramReady: tgConfigured(), igReady: igOpenFor(user.email), publicUrl: PUBLIC_URL,
+      aiReady: aiConfigured(), telegramReady: tgConfigured(), igReady: igOpenFor(user.email), waReady: waOpenFor(user.email), wa: waOpenFor(user.email) ? waClientConfig() : null, publicUrl: PUBLIC_URL,
       plan: { ...planFor(row.doc), staff: activeStaff(row.doc).length, trialEnds: trialEnds(row.doc), trialDays: row.doc.trialDays || 21, locked: lockedDoc(row.doc, user.email), blocked: blockedDoc(row.doc, user.email), paid: !!row.doc.paidUntil && row.doc.paidUntil > Date.now(),
         billing: row.doc.billing ? { status: row.doc.billing.status || null, plan: row.doc.billing.plan || null, periodEnd: row.doc.billing.periodEnd || null, cancelAtEnd: !!row.doc.billing.cancelAtEnd, customer: !!row.doc.billing.customer } : null },
       stripeReady: stripeConfigured(),
@@ -269,11 +270,11 @@ app.post("/api/convos/:id/reply", auth, async (c) => {
   const text = String(b.text || "").trim().slice(0, 2000);
   if (!text) return bad(c, "empty");
   const row = c.get("biz"), id = c.req.param("id");
-  let chatId = null, bizConn = null, igsid = null, ch = "TG";
+  let chatId = null, bizConn = null, igsid = null, waId = null, ch = "TG";
   const { doc, ver } = await updateDoc(row.id, (d) => {
     const conv = d.convos.find((x) => x.id === id);
     if (!conv) throw Object.assign(new Error("nf"), { status: 404 });
-    chatId = conv.chatId; bizConn = conv.bizConn || null; igsid = conv.igsid || null; ch = conv.ch || "TG";
+    chatId = conv.chatId; bizConn = conv.bizConn || null; igsid = conv.igsid || null; waId = conv.waId || null; ch = conv.ch || "TG";
     const fromDraft = !!b.fromDraft && conv.draft;
     if (fromDraft) {
       const decision = { ...conv.draft, reply: text };
@@ -291,6 +292,7 @@ app.post("/api/convos/:id/reply", auth, async (c) => {
   }).catch((e) => ({ error: e }));
   if (!doc) return bad(c, "not_found", 404);
   if (ch === "IG" && igsid) { const igId = await igIdForBusiness(row.id); if (igId) await igSend(igId, igsid, text); }
+  else if (ch === "WA" && waId) { const ph = await waPhoneForBusiness(row.id); if (ph) await waSend(ph, waId, text); }
   else if (chatId) await sendText(chatId, text, bizConn);
   return c.json({ doc, ver });
 });
@@ -662,7 +664,7 @@ app.get("/api/instagram/callback", async (c) => {
 app.get("/api/admin/backup", auth, async (c) => {
   if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
   const out = { app: "reza", version: 1, created: new Date().toISOString(), tables: {} };
-  for (const t of ["users", "businesses", "tg_business", "tg_chats", "ig_accounts", "push_subs"]) {
+  for (const t of ["users", "businesses", "tg_business", "tg_chats", "ig_accounts", "wa_accounts", "push_subs"]) {
     try { out.tables[t] = await q(`select * from ${t}`); } catch { out.tables[t] = null; }
   }
   const gz = zlib.gzipSync(Buffer.from(JSON.stringify(out)));
@@ -706,6 +708,32 @@ app.post("/api/instagram/webhook", async (c) => {
   return c.text("EVENT_RECEIVED");
 });
 
+// ---------- WhatsApp (Cloud API, Embedded Signup) ----------
+// Like Instagram: until Meta approves the app, only admins and WHATSAPP_TESTERS see the button; WHATSAPP_OPEN=1 opens it.
+const waOpenFor = (email) => waConfigured() && (process.env.WHATSAPP_OPEN === "1" || isAdmin(email) || String(process.env.WHATSAPP_TESTERS || "").toLowerCase().split(",").map((x) => x.trim()).includes(String(email || "").toLowerCase()));
+app.post("/api/whatsapp/connect", auth, async (c) => {
+  if (!waOpenFor(c.get("user")?.email)) return bad(c, "unavailable", 403);
+  const b = await c.req.json().catch(() => ({}));
+  try { return c.json({ ok: true, ...(await connectWhatsApp(c.get("biz").id, { code: b.code, wabaId: b.wabaId, phoneId: b.phoneId })) }); }
+  catch (err) { console.error("[wa] connect failed:", err.message); return bad(c, "wa_failed", 400); }
+});
+app.post("/api/whatsapp/disconnect", auth, async (c) => { await disconnectWhatsApp(c.get("biz").id); return c.json({ ok: true }); });
+app.get("/api/admin/whatsapp", auth, async (c) => {
+  if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
+  return c.json({ configured: waConfigured(), ...waLog });
+});
+app.get("/api/whatsapp/webhook", (c) => {
+  const ok = c.req.query("hub.mode") === "subscribe" && waVerifyToken() && c.req.query("hub.verify_token") === waVerifyToken();
+  return ok ? c.text(c.req.query("hub.challenge") || "") : c.text("forbidden", 403);
+});
+app.post("/api/whatsapp/webhook", async (c) => {
+  const raw = await c.req.text();
+  if (!validSignature(raw, c.req.header("x-hub-signature-256"))) return c.text("forbidden", 403);
+  let payload = null; try { payload = JSON.parse(raw); } catch {}
+  if (payload) handleWaWebhook(payload).catch((e) => console.error("[wa] webhook", e));
+  return c.text("EVENT_RECEIVED");
+});
+
 // ---------- reminders (call every hour from a scheduler) ----------
 app.all("/api/cron/reminders", async (c) => {
   const key = process.env.CRON_SECRET;
@@ -737,10 +765,12 @@ async function remindersOnce() {
         const conv = it.convo ? d.convos.find((c) => c.id === it.convo) : null;
         if (it.chatId) { it.reminded = true; todo.push(["TG", it.chatId, text, it.bizConn || null]); }
         else if (conv && conv.ch === "IG" && conv.igsid && Date.now() - (conv.lastClientTs || 0) < 23 * 3600e3) { it.reminded = true; todo.push(["IG", conv.igsid, text, r.id]); }
+        else if (conv && conv.ch === "WA" && conv.waId && Date.now() - (conv.lastClientTs || 0) < 23 * 3600e3) { it.reminded = true; todo.push(["WA", conv.waId, text, r.id]); }
       }
     });
     for (const [kind, to, text, extra] of todo) {
       if (kind === "TG") await sendText(to, text, extra);
+      else if (kind === "WA") { const ph = await waPhoneForBusiness(extra); if (ph) await waSend(ph, to, text); }
       else { const igId = await igIdForBusiness(extra); if (igId) await igSend(igId, to, text); }
       sent++;
     }
@@ -768,7 +798,7 @@ process.on("uncaughtException", (err) => { console.error("[uncaught]", err); rep
 export { app };
 if (process.env.REZA_NO_LISTEN !== "1") {
   await initDb();
-  await migrateInstagram();
+  await migrateInstagram(); await migrateWhatsApp();
   await migratePush();
   await migrateAdmin();
   // emergency access for the owner of Réza: set ADMIN_NEW_PASSWORD in Render, log in, then delete it

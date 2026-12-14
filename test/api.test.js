@@ -7,7 +7,7 @@ import http from "node:http";
 import crypto from "node:crypto";
 
 // A stand-in for the Instagram / Graph API so the Instagram flow runs offline.
-const IG_PORT = 3997, IG_SECRET = "igsecret", igSent = [], mails = [], pushes = [];
+const IG_PORT = 3997, IG_SECRET = "igsecret", igSent = [], waSent = [], mails = [], pushes = [];
 const igMock = http.createServer((req, res) => {
   let body = ""; const chunks = []; req.on("data", (c) => { chunks.push(c); body += c; });
   req.on("end", () => {
@@ -22,6 +22,12 @@ const igMock = http.createServer((req, res) => {
     if (u.pathname === "/v27.0/1784/messages") {
       if (req.headers.authorization !== "Bearer long") return out({ error: { message: "bad token" } });
       const j = JSON.parse(body); igSent.push(j); return out({ recipient_id: j.recipient.id, message_id: "m_out_" + igSent.length });
+    }
+    if (u.pathname === "/v27.0/555/subscribed_apps" || u.pathname === "/v27.0/111/register") return out({ success: true });
+    if (u.pathname === "/v27.0/111") return out({ display_phone_number: "+33 6 11 22 33 44", verified_name: "Studio Test" });
+    if (u.pathname === "/v27.0/111/messages") {
+      if (req.headers.authorization !== "Bearer long") return out({ error: { message: "bad token" } });
+      const j = JSON.parse(body); waSent.push(j); return out({ messages: [{ id: "wamid.out" + waSent.length }] });
     }
     if (u.pathname === "/v27.0/4242") return out({ name: "Lena", username: "lena_ig" });
     res.statusCode = 404; out({});
@@ -87,12 +93,12 @@ before(async () => {
   if (process.env.TEST_DATABASE_URL) { // start from empty tables on a real Postgres
     const { default: postgres } = await import("postgres");
     const sql = postgres(process.env.TEST_DATABASE_URL, { onnotice: () => {} });
-    await sql.unsafe("drop table if exists page_views, ig_accounts, tg_business, tg_chats, businesses, users cascade"); await sql.end();
+    await sql.unsafe("drop table if exists page_views, wa_accounts, ig_accounts, tg_business, tg_chats, businesses, users cascade"); await sql.end();
   }
   await new Promise((r) => igMock.listen(IG_PORT, r));
   await new Promise((r) => stMock.listen(ST_PORT, r));
   proc = spawn("node", ["src/server.js"], { env: { ...process.env, PORT: String(PORT), PGLITE_DIR: DB, REZA_FAKE_AI: "1", CRON_SECRET: "k", DATABASE_URL: process.env.TEST_DATABASE_URL || "", PGSSL: "disable", TELEGRAM_BOT_TOKEN: "", PUBLIC_URL: BASE,
-    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", INSTAGRAM_CONFIG_ID: "cfg9", INSTAGRAM_OPEN: "1", BREVO_API_KEY: "bk", PUSH_ALLOW_HTTP: "1", MAIL_FROM: "hello@reza.test", MAIL_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
+    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", INSTAGRAM_CONFIG_ID: "cfg9", INSTAGRAM_OPEN: "1", WHATSAPP_CONFIG_ID: "wacfg", WHATSAPP_OPEN: "1", BREVO_API_KEY: "bk", PUSH_ALLOW_HTTP: "1", MAIL_FROM: "hello@reza.test", MAIL_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
     ADMIN_EMAILS: "boss@test.dev", STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: ST_HOOK, STRIPE_API_BASE: `http://localhost:${ST_PORT}` }, stdio: "inherit" });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + "/api/health")).ok) return; } catch {} await wait(250); }
   throw new Error("server did not start");
@@ -336,6 +342,53 @@ test("chat on the master's page: AI answers, books, and the owner's reply reache
   assert.notEqual(other.json.sid, sid);
   assert.match(other.json.replies[0], /Manicure/, "basic mode without AI: prices");
   assert.doesNotMatch(other.json.replies[0], /\/m\//, "no link to the page the visitor is already on");
+});
+
+const waHook = (changes) => {
+  const raw = JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "555", changes }] });
+  const sig = "sha256=" + crypto.createHmac("sha256", IG_SECRET).update(raw).digest("hex");
+  return fetch(BASE + "/api/whatsapp/webhook", { method: "POST", headers: { "content-type": "application/json", "x-hub-signature-256": sig }, body: raw });
+};
+const waMsg = (id, text) => [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { phone_number_id: "111", display_phone_number: "33611223344" },
+  contacts: [{ wa_id: "33699887766", profile: { name: "Julie" } }], messages: [{ from: "33699887766", id, timestamp: "1", type: "text", text: { body: text } }] } }];
+
+test("WhatsApp: embedded signup, AI answers and books with the phone, owner's app reply pauses the AI", async () => {
+  assert.equal(await (await fetch(BASE + "/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=vt&hub.challenge=77")).text(), "77");
+  assert.equal((await fetch(BASE + "/api/whatsapp/webhook", { method: "POST", headers: { "x-hub-signature-256": "sha256=00" }, body: "{}" })).status, 403);
+  const me = await call("/api/me");
+  assert.equal(me.json.business.waReady, true); assert.equal(me.json.business.wa.configId, "wacfg");
+  assert.equal((await call("/api/whatsapp/connect", { method: "POST", body: { code: "bad", wabaId: "555", phoneId: "111" } })).status, 400);
+  const con = await call("/api/whatsapp/connect", { method: "POST", body: { code: "good", wabaId: "555", phoneId: "111" } });
+  assert.equal(con.status, 200, JSON.stringify(con.json)); assert.equal(con.json.number, "+33 6 11 22 33 44");
+  assert.equal((await call("/api/state")).json.doc.wa.connected, true);
+
+  await waHook(waMsg("wamid.1", "Bonjour")); await wait(500);
+  assert.equal(waSent.at(-1).to, "33699887766"); assert.match(waSent.at(-1).text.body, /Hello from test AI/);
+  await waHook(waMsg("wamid.1", "Bonjour")); await wait(300);
+  assert.equal(waSent.length, 1, "Meta retry is ignored");
+
+  const m = (await call("/api/public/masters")).json.masters.find((x) => x.slug === slug);
+  const sl = m.free[Math.floor(m.free.length / 2)];
+  await waHook(waMsg("wamid.2", `BOOK ${sl.date} ${sl.time} Julie`)); await wait(500);
+  const d = (await call("/api/state")).json.doc;
+  const bk = d.items.find((i) => i.convo === "wa33699887766" && i.status !== "cancelled");
+  assert.ok(bk, "booked from WhatsApp"); assert.equal(bk.source, "WA"); assert.equal(bk.phone, "+33699887766");
+
+  // the owner answers from the WhatsApp Business app (coexistence echo): the AI stops in this chat
+  await waHook([{ field: "smb_message_echoes", value: { metadata: { phone_number_id: "111" }, message_echoes: [{ from: "33611223344", to: "33699887766", id: "wamid.e1", type: "text", text: { body: "Je m'en occupe" } }] } }]);
+  await wait(400);
+  const n = waSent.length;
+  await waHook(waMsg("wamid.3", "Merci")); await wait(400);
+  assert.equal(waSent.length, n, "AI silent after the owner's own reply");
+  const c = (await call("/api/state")).json.doc.convos.find((x) => x.id === "wa33699887766");
+  assert.equal(c.human, true); assert.equal(c.ch, "WA");
+
+  // a reply typed in Réza goes out through WhatsApp
+  const rep = await call(`/api/convos/${c.id}/reply`, { method: "POST", body: { text: "À demain !" } });
+  assert.equal(rep.status, 200); assert.equal(waSent.at(-1).text.body, "À demain !");
+
+  assert.equal((await call("/api/whatsapp/disconnect", { method: "POST", body: {} })).status, 200);
+  assert.equal((await call("/api/state")).json.doc.wa, null);
 });
 
 test("Instagram: one-button login, webhook checks, AI answers in Direct, owner takeover", async () => {
