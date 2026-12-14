@@ -4142,14 +4142,14 @@ const OUT_T = {
     set:"Настройки",perDay:"Писем в день",follow:"Повтор через, дней",from:"Имя отправителя",save:"Сохранить",
     tpl:"Письма",s1:"Тема 1-го письма",b1:"Текст 1-го письма",s2:"Тема повторного",b2:"Текст повторного",vars:"Подстановки: {prenom} — имя (в русском: {, имя}), {salon}, {ville}, {lien} — ссылка на сайт, {demo} — ссылка на демо. Подпись с SIRET и ссылка «отписаться» добавляются сами.",prev:"Предпросмотр",test:"Тест себе на почту",
     imp:"Добавить контакты",impP:"По одному в строке: e-mail; имя; салон; город; язык (fr/ru/en). Можно только e-mail. Дубли и уже зарегистрированные пропускаются.",impB:"Добавить",lang:"Язык по умолчанию",
-    list:"Контакты",none:"Пока пусто",mRep:"Ответил",mStop:"Не писать",mQ:"В очередь",del:"Удалить",nomail:"Отправка писем не настроена (Brevo).",added:(a,b)=>`Добавлено: ${a}, пропущено: ${b}`,sentN:(n)=>`Отправлено: ${n}`,
+    list:"Контакты",none:"Пока пусто",mRep:"Ответил",mStop:"Не писать",mQ:"В очередь",del:"Удалить",nomail:"Gmail для рассылки не подключён: добавьте в Render OUTREACH_SMTP_USER и OUTREACH_SMTP_PASS.",via:"Письма уходят с",lastErr:"Последняя ошибка Gmail",added:(a,b)=>`Добавлено: ${a}, пропущено: ${b}`,sentN:(n)=>`Отправлено: ${n}`,
     st:{queued:"в очереди",sent1:"1-е письмо",sent2:"повтор отправлен",replied:"ответил",joined:"зарегистрировался",unsub:"отписался",stop:"не писать",error:"ошибка"}},
   en:{t:"Outreach",sub:"E-mails to beauty pros: a few at a time on weekdays 9–18 (Paris), one follow-up, an unsubscribe link in each. Replies land in your inbox.",run:"Running",pause:"Paused",start:"Start",stop:"Pause",now:"Send a batch now",
     q:"Queued",sent:"Sent",op:"Opened",cl:"Clicked",rep:"Replied",jn:"Signed up",un:"Unsubscribed",er:"Errors",
     set:"Settings",perDay:"E-mails per day",follow:"Follow-up after, days",from:"Sender name",save:"Save",
     tpl:"Letters",s1:"First subject",b1:"First letter",s2:"Follow-up subject",b2:"Follow-up letter",vars:"Variables: {prenom} first name, {salon}, {ville}, {lien} site link, {demo} demo link. Signature with SIRET and the unsubscribe link are added automatically.",prev:"Preview",test:"Test to my inbox",
     imp:"Add contacts",impP:"One per line: e-mail; first name; salon; city; lang (fr/ru/en). E-mail alone is fine. Duplicates and existing users are skipped.",impB:"Add",lang:"Default language",
-    list:"Contacts",none:"Nothing yet",mRep:"Replied",mStop:"Don't write",mQ:"Queue",del:"Delete",nomail:"E-mail sending (Brevo) is not set up.",added:(a,b)=>`Added: ${a}, skipped: ${b}`,sentN:(n)=>`Sent: ${n}`,
+    list:"Contacts",none:"Nothing yet",mRep:"Replied",mStop:"Don't write",mQ:"Queue",del:"Delete",nomail:"Gmail for outreach is not connected: add OUTREACH_SMTP_USER and OUTREACH_SMTP_PASS in Render.",via:"Sending from",lastErr:"Last Gmail error",added:(a,b)=>`Added: ${a}, skipped: ${b}`,sentN:(n)=>`Sent: ${n}`,
     st:{queued:"queued",sent1:"1st sent",sent2:"follow-up sent",replied:"replied",joined:"signed up",unsub:"unsubscribed",stop:"do not write",error:"error"}}};
 const OUT = {data:null, loading:false, lg:"fr", prev:""};
 const OT = (k) => (lang === "ru" ? OUT_T.ru : OUT_T.en)[k];
@@ -4162,9 +4162,9 @@ function admOutreach(){
   return `<section class="card card-pad" id="outreach" style="display:grid;gap:14px">
     <div class="card-h"><h3>${ic("mail")} ${OT("t")}</h3><span class="pill ${c.active?"ok":"line"}">${c.active?`<span class="d"></span>${OT("run")}`:OT("pause")}</span></div>
     <p class="muted" style="margin:-6px 0 0">${OT("sub")}</p>
-    ${d.mail ? "" : `<p class="err">${OT("nomail")}</p>`}
+    ${d.mail ? `<p class="muted" style="font-size:13.5px;margin:0">${OT("via")} <b>${esc(d.sender||"")}</b></p>` : `<p class="err">${OT("nomail")}</p>`}${d.last && !d.last.ok ? `<p class="err">${OT("lastErr")}: ${esc(d.last.error||"")}</p>` : ""}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${c.active?"":"btn-primary"} btn-sm" data-act="outToggle">${ic(c.active?"pause":"send","sm")}${c.active?OT("stop"):OT("start")}</button>${c.active?`<button class="btn btn-sm btn-ghost" data-act="outNow">${OT("now")}</button>`:""}</div>
-    <div style="display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(105px,1fr))">${tile(S0.queued,OT("q"))}${tile(S0.sent,OT("sent"))}${tile(S0.opened,OT("op"))}${tile(S0.clicked,OT("cl"))}${tile(S0.replied,OT("rep"))}${tile(S0.joined,OT("jn"))}${tile(S0.unsub,OT("un"))}${S0.error?tile(S0.error,OT("er")):""}</div>
+    <div style="display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(105px,1fr))">${tile(S0.queued,OT("q"))}${tile(S0.sent,OT("sent"))}${tile(S0.clicked,OT("cl"))}${tile(S0.replied,OT("rep"))}${tile(S0.joined,OT("jn"))}${tile(S0.unsub,OT("un"))}${S0.error?tile(S0.error,OT("er")):""}</div>
     <details><summary style="cursor:pointer;font-weight:700">${OT("imp")}</summary><div style="display:grid;gap:8px;margin-top:10px">
       <p class="muted" style="font-size:13px">${OT("impP")}</p><textarea class="textarea" id="outImp" rows="5" placeholder="marie@studio.fr; Marie; Studio Nails; Lyon; fr"></textarea>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="muted" style="font-size:13px">${OT("lang")} <select class="input" id="outImpLg" style="width:auto;display:inline-block">${["fr","ru","en"].map(x => `<option ${x===OUT.lg?"selected":""}>${x}</option>`).join("")}</select></label><button class="btn btn-primary btn-sm" data-act="outImport">${ic("plus","sm")}${OT("impB")}</button></div></div></details>
@@ -4180,7 +4180,7 @@ function admOutreach(){
       ${OUT.prev ? `<pre style="white-space:pre-wrap;font:13.5px/1.5 inherit;background:var(--bg-2,#f4f1ec);padding:12px;border-radius:12px;margin:0">${esc(OUT.prev)}</pre>` : ""}</div></details>
     <div><div class="card-h"><h3 style="font-size:15px">${OT("list")}</h3><span class="pill line">${d.rows.length}</span></div>
       ${d.rows.length ? `<div style="display:grid;gap:8px">${d.rows.slice(0,300).map(r => `<div class="row-set" style="align-items:flex-start"><div style="min-width:0"><b style="overflow-wrap:anywhere">${esc(r.salon||r.email)}</b><small style="overflow-wrap:anywhere">${esc([r.first, r.email, r.city, r.lang.toUpperCase()].filter(Boolean).join(" · "))}</small>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">${stPill(r.status)}<span class="muted" style="font-size:12px">${fd(r.last_at)}${r.opened_at?" · 👁":""}${r.clicked_at?" · 🔗":""}</span></div></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">${stPill(r.status)}<span class="muted" style="font-size:12px">${fd(r.last_at)}${r.clicked_at?" · 🔗":""}</span></div></div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">${["queued","sent1","sent2"].includes(r.status)?`<button class="btn btn-sm" data-act="outMark" data-id="${r.id}" data-v="replied">${OT("mRep")}</button><button class="btn btn-sm btn-ghost" data-act="outMark" data-id="${r.id}" data-v="stop">${OT("mStop")}</button>`:r.status==="error"||r.status==="stop"?`<button class="btn btn-sm btn-ghost" data-act="outMark" data-id="${r.id}" data-v="queued">${OT("mQ")}</button>`:""}<button class="btn btn-sm btn-ghost" data-act="outMark" data-id="${r.id}" data-v="del" aria-label="${OT("del")}">${ic("trash","sm")}</button></div></div>`).join("")}</div>` : `<p class="muted">${OT("none")}</p>`}</div>
   </section>`;
 }

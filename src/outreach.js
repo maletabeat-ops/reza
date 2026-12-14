@@ -4,7 +4,25 @@
 // and anyone can opt out in one click; opted-out addresses are never written to again.
 import crypto from "node:crypto";
 import { q } from "./db.js";
-import { sendMail, mailConfigured } from "./mail.js";
+import nodemailer from "nodemailer";
+
+// Prospecting goes out from the owner's own Gmail (app password), never through Brevo: Brevo's rules
+// forbid writing to people who did not opt in, and the app's own e-mails must stay safe there.
+const SMTP_USER = (process.env.OUTREACH_SMTP_USER || "").trim(), SMTP_PASS = (process.env.OUTREACH_SMTP_PASS || "").replace(/\s+/g, "");
+export const smtpConfigured = () => !!(SMTP_USER && SMTP_PASS);
+let transport = null;
+const smtp = () => transport ||= nodemailer.createTransport(process.env.OUTREACH_SMTP_HOST
+  ? { host: process.env.OUTREACH_SMTP_HOST, port: +process.env.OUTREACH_SMTP_PORT || 2525, secure: false, ignoreTLS: true, auth: { user: SMTP_USER, pass: SMTP_PASS } } // tests
+  : { service: "gmail", auth: { user: SMTP_USER, pass: SMTP_PASS } });
+export let lastSmtp = null;
+export async function sendOutreachMail(to, m, fromName) {
+  if (!smtpConfigured()) return false;
+  try {
+    await smtp().sendMail({ from: { name: fromName, address: SMTP_USER }, to, subject: m.subject, text: m.text, html: m.html,
+      headers: m.unsub ? { "List-Unsubscribe": `<${m.unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined });
+    lastSmtp = { at: new Date().toISOString(), ok: true }; return true;
+  } catch (err) { lastSmtp = { at: new Date().toISOString(), ok: false, error: String(err.message).slice(0, 200) }; console.error("[outreach] smtp", err.message); return false; }
+}
 
 export async function migrateOutreach() {
   await q(`create table if not exists outreach (
@@ -74,7 +92,7 @@ export function render(cfg, c, step, base) {
   const subject = fill(t["s" + step], c, links);
   const text = `${fill(t["b" + step], c, links)}\n\n—\nRéza · monreza.fr${who ? " · " + who : ""}\n${FOOT[c.lang] || FOOT.fr} : ${unsub}`;
   const esc = (x) => x.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
-  const html = `<div style="font:15px/1.55 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1a1a1a;max-width:560px">${esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, "<br>")}<img src="${base}/o/${c.token}.gif" width="1" height="1" alt="" style="display:block;border:0"></div>`;
+  const html = `<div style="font:15px/1.55 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1a1a1a;max-width:560px">${esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, "<br>")}</div>`;
   return { subject, text, html, unsub };
 }
 
@@ -85,7 +103,7 @@ const parisNow = () => {
 };
 let busy = false;
 export async function outreachTick(base, { force = false } = {}) {
-  if (busy || !mailConfigured()) return 0;
+  if (busy || !smtpConfigured()) return 0;
   busy = true;
   try {
     const cfg = await getCfg(), now = parisNow();
@@ -99,8 +117,7 @@ export async function outreachTick(base, { force = false } = {}) {
     let n = 0;
     for (const c of due.slice(0, room)) {
       const m = render(cfg, c, c.step, base);
-      const ok = await sendMail(c.email, m.subject, m.text, m.html, { fromName: cfg.fromName, fromEmail: process.env.OUTREACH_FROM || undefined, replyTo: process.env.OUTREACH_REPLY_TO || undefined,
-        headers: { "List-Unsubscribe": `<${m.unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, tags: ["outreach"] });
+      const ok = await sendOutreachMail(c.email, m, cfg.fromName);
       await q(`update outreach set status = $2, last_at = now() where id = $1`, [c.id, ok ? (c.step === 1 ? "sent1" : "sent2") : "error"]);
       if (ok) n++;
     }
@@ -112,7 +129,7 @@ export async function outreachTick(base, { force = false } = {}) {
 export async function outreachList() {
   const rows = await q(`select id, email, first, salon, city, lang, status, last_at, opened_at, clicked_at, created_at from outreach order by id desc limit 1000`);
   const by = (s) => rows.filter((r) => s.includes(r.status)).length;
-  return { cfg: await getCfg(), mail: mailConfigured(), rows,
+  return { cfg: await getCfg(), mail: smtpConfigured(), sender: SMTP_USER || null, last: lastSmtp, rows,
     stats: { total: rows.length, queued: by(["queued"]), sent: rows.filter((r) => r.last_at).length,
       opened: rows.filter((r) => r.opened_at).length, clicked: rows.filter((r) => r.clicked_at).length, replied: by(["replied"]), joined: by(["joined"]), unsub: by(["unsub"]), error: by(["error"]) } };
 }

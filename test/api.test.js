@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
+import net from "node:net";
 import crypto from "node:crypto";
 
 // A stand-in for the Instagram / Graph API so the Instagram flow runs offline.
@@ -33,6 +34,37 @@ const igMock = http.createServer((req, res) => {
     res.statusCode = 404; out({});
   });
 });
+// A tiny SMTP server standing in for Gmail (outreach)
+const smtpMails = [];
+const smtpMock = net.createServer((sock) => {
+  let data = false, buf = "", cur = { to: [], raw: "" };
+  sock.write("220 mock\r\n");
+  sock.on("data", (chunk) => {
+    buf += chunk.toString("utf8");
+    let i;
+    while ((i = buf.indexOf("\r\n")) >= 0) {
+      const line = buf.slice(0, i); buf = buf.slice(i + 2);
+      if (data) { if (line === ".") { data = false; smtpMails.push(cur); cur = { to: [], raw: "" }; sock.write("250 ok\r\n"); } else cur.raw += line.replace(/^\./, "") + "\n"; continue; }
+      const cmd = line.slice(0, 4).toUpperCase();
+      if (cmd === "EHLO") sock.write("250-mock\r\n250 AUTH PLAIN LOGIN\r\n");
+      else if (cmd === "AUTH") sock.write("235 ok\r\n");
+      else if (cmd === "RCPT") { cur.to.push(line.match(/<(.+)>/)[1]); sock.write("250 ok\r\n"); }
+      else if (cmd === "DATA") { data = true; sock.write("354 go\r\n"); }
+      else if (cmd === "QUIT") { sock.write("221 bye\r\n"); sock.end(); }
+      else sock.write("250 ok\r\n");
+    }
+  });
+});
+const SMTP_PORT = 3995;
+const decodeMail = (raw) => { // headers + the text/plain part, quoted-printable decoded
+  const subj = (raw.match(/^Subject: (.+(?:\n\s.+)*)/m) || [])[1] || "";
+  const dec = (x) => x.replace(/=\?UTF-8\?Q\?(.+?)\?=/gi, (_, q) => Buffer.from(q.replace(/_/g, " ").replace(/=([0-9A-F]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))), "latin1").toString("utf8")).replace(/\n\s+/g, "");
+  const part = raw.split(/Content-Type: text\/plain[^\n]*\n/i)[1] || "";
+  const b64 = /^Content-Transfer-Encoding: base64/im.test(part.split(/\n\n/)[0]);
+  if (b64) return { subject: dec(subj), text: Buffer.from(part.split(/\n\n/)[1].split(/\n--/)[0].replace(/\s+/g, ""), "base64").toString("utf8").trim(), raw };
+  const body = part.split(/\n--/)[0].replace(/^Content-Transfer-Encoding:[^\n]*\n/im, "").replace(/=\n/g, "").replace(/(=[0-9A-F]{2})+/gi, (m) => Buffer.from(m.split("=").slice(1).map((h) => parseInt(h, 16))).toString("utf8")).trim();
+  return { subject: dec(subj), text: body, raw };
+};
 // A stand-in for the Stripe API
 const ST_PORT = 3996, ST_HOOK = "whsec_test", stCalls = [];
 const stSub = (lookup) => ({ id: "sub_1", object: "subscription", customer: "cus_1", status: "trialing", cancel_at_period_end: false,
@@ -97,13 +129,14 @@ before(async () => {
   }
   await new Promise((r) => igMock.listen(IG_PORT, r));
   await new Promise((r) => stMock.listen(ST_PORT, r));
+  await new Promise((r) => smtpMock.listen(SMTP_PORT, r));
   proc = spawn("node", ["src/server.js"], { env: { ...process.env, PORT: String(PORT), PGLITE_DIR: DB, REZA_FAKE_AI: "1", CRON_SECRET: "k", DATABASE_URL: process.env.TEST_DATABASE_URL || "", PGSSL: "disable", TELEGRAM_BOT_TOKEN: "", PUBLIC_URL: BASE,
-    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", INSTAGRAM_CONFIG_ID: "cfg9", INSTAGRAM_OPEN: "1", WHATSAPP_CONFIG_ID: "wacfg", WHATSAPP_OPEN: "1", BREVO_API_KEY: "bk", PUSH_ALLOW_HTTP: "1", MAIL_FROM: "hello@reza.test", MAIL_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
+    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", INSTAGRAM_CONFIG_ID: "cfg9", INSTAGRAM_OPEN: "1", WHATSAPP_CONFIG_ID: "wacfg", OUTREACH_SMTP_USER: "viktor@gmail.test", OUTREACH_SMTP_PASS: "abcd efgh ijkl mnop", OUTREACH_SMTP_HOST: "127.0.0.1", OUTREACH_SMTP_PORT: String(SMTP_PORT), WHATSAPP_OPEN: "1", BREVO_API_KEY: "bk", PUSH_ALLOW_HTTP: "1", MAIL_FROM: "hello@reza.test", MAIL_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
     ADMIN_EMAILS: "boss@test.dev", STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: ST_HOOK, STRIPE_API_BASE: `http://localhost:${ST_PORT}` }, stdio: "inherit" });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + "/api/health")).ok) return; } catch {} await wait(250); }
   throw new Error("server did not start");
 });
-after(() => { proc?.kill(); igMock.close(); stMock.close(); });
+after(() => { proc?.kill(); igMock.close(); stMock.close(); smtpMock.close(); });
 
 test("English sign-up, and the business language follows the interface", async () => {
   const keep = cookie; cookie = "";
@@ -681,20 +714,21 @@ test("outreach: admin imports contacts, letters are personalised, sent slowly, u
   await call("/api/admin/outreach/cfg", { method: "PUT", body: { active: true, perDay: 10 } });
   const before = mails.length;
   assert.equal((await call("/api/admin/outreach/send-now", { method: "POST", body: {} })).json.sent, 2);
-  const sent = mails.slice(before);
-  const fr = sent.find((m) => m.to[0].email === "marie@studio.fr"), ru = sent.find((m) => m.to[0].email === "anna@salon.ru");
-  assert.equal(fr.subject, "Question rapide pour Studio Nails"); assert.match(fr.textContent, /^Bonjour Marie,/);
-  assert.match(ru.textContent, /^Здравствуйте, Анна!/); assert.equal(fr.sender.name, "Viktor de Réza");
-  assert.match(fr.headers["List-Unsubscribe"], /\/u\/[a-f0-9]{32}>$/);
+  assert.equal(mails.length, before, "never through Brevo");
+  const pick = (to) => decodeMail(smtpMails.find((m) => m.to.includes(to)).raw);
+  const fr = pick("marie@studio.fr"), ru = pick("anna@salon.ru");
+  assert.equal(fr.subject, "Question rapide pour Studio Nails"); assert.match(fr.text, /^Bonjour Marie,/);
+  assert.match(ru.text, /^Здравствуйте, Анна!/); assert.match(fr.raw, /^From: .*<viktor@gmail\.test>/m);
+  assert.match(fr.raw, /^List-Unsubscribe:\s*<.+\/u\/[a-f0-9]{32}>/m);
+  fr.textContent = fr.text; ru.textContent = ru.text;
   assert.equal((await call("/api/admin/outreach/send-now", { method: "POST", body: {} })).json.sent, 0, "follow-up waits some days");
   const tok = fr.textContent.match(/\/o\/([a-f0-9]{32})/)[1];
-  assert.equal((await fetch(`${BASE}/o/${tok}.gif`)).headers.get("content-type"), "image/gif");
   const go = await fetch(`${BASE}/o/${tok}?to=demo`, { redirect: "manual" });
   assert.equal(go.status, 302); assert.match(go.headers.get("location"), /#demo$/);
   const un = ru.textContent.match(/\/u\/([a-f0-9]{32})/)[1];
   assert.match(await (await fetch(`${BASE}/u/${un}`)).text(), /Вы отписались/);
   L = (await call("/api/admin/outreach")).json;
-  assert.equal(L.stats.opened, 1); assert.equal(L.stats.clicked, 1); assert.equal(L.stats.unsub, 1); assert.equal(L.stats.sent, 2);
+  assert.equal(L.stats.clicked, 1); assert.equal(L.stats.unsub, 1); assert.equal(L.stats.sent, 2);
   await call("/api/admin/outreach/cfg", { method: "PUT", body: { active: false } });
   cookie = keep;
 });

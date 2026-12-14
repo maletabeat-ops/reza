@@ -24,7 +24,7 @@ import { lockedDoc, blockedDoc } from "./access.js";
 import { countryOf, isBlockedCountry } from "./geo.js";
 import { CURRENCIES } from "./geo.js";
 import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, refreshTier, payingFriends, validWebhook, handleWebhook as handleStripeWebhook, stripeDiagnose, setCancelAtEnd, refreshFromStripe } from "./billing.js";
-import { migrateOutreach, outreachTick, outreachList, setCfg as setOutreachCfg, importContacts, markContact, deleteContact, trackOpen, trackClick, unsubscribe, markJoined, render as renderOutreach, getCfg as getOutreachCfg } from "./outreach.js";
+import { sendOutreachMail, migrateOutreach, outreachTick, outreachList, setCfg as setOutreachCfg, importContacts, markContact, deleteContact, trackOpen, trackClick, unsubscribe, markJoined, render as renderOutreach, getCfg as getOutreachCfg } from "./outreach.js";
 import { waConfigured, waVerifyToken, waClientConfig, connectWhatsApp, disconnectWhatsApp, waSend, waPhoneForBusiness, handleWaWebhook, migrateWhatsApp, waLog } from "./whatsapp.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram, igDiagnose, igLog } from "./instagram.js";
 
@@ -746,7 +746,7 @@ app.post("/api/admin/outreach/preview", auth, adminOnly, async (c) => {
   const b = await c.req.json().catch(() => ({})), cfg = await getOutreachCfg();
   const lang = ["fr", "ru", "en"].includes(b.lang) ? b.lang : "fr", step = b.step === 2 ? 2 : 1;
   const m = renderOutreach(cfg, { first: lang === "ru" ? "Анна" : "Marie", salon: "Studio Test", city: "Lyon", lang, token: "preview" }, step, base(c));
-  if (b.send) return c.json({ sent: await sendMail(c.get("user").email, "[TEST] " + m.subject, m.text, m.html, { fromName: cfg.fromName, fromEmail: process.env.OUTREACH_FROM || undefined, replyTo: process.env.OUTREACH_REPLY_TO || undefined }) });
+  if (b.send) return c.json({ sent: await sendOutreachMail(c.get("user").email, { ...m, subject: "[TEST] " + m.subject, unsub: null }, cfg.fromName) });
   return c.json({ subject: m.subject, text: m.text });
 });
 app.post("/api/admin/outreach/send-now", auth, adminOnly, async (c) => c.json({ sent: await outreachTick(base(c), { force: true }) }));
