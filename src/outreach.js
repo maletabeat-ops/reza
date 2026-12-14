@@ -4,22 +4,68 @@
 // and anyone can opt out in one click; opted-out addresses are never written to again.
 import crypto from "node:crypto";
 import { q } from "./db.js";
+import { seal, open } from "./instagram.js";
 import nodemailer from "nodemailer";
+import MailComposer from "nodemailer/lib/mail-composer/index.js";
 
 // Prospecting goes out from the owner's own Gmail (app password), never through Brevo: Brevo's rules
 // forbid writing to people who did not opt in, and the app's own e-mails must stay safe there.
 const SMTP_USER = (process.env.OUTREACH_SMTP_USER || "").trim(), SMTP_PASS = (process.env.OUTREACH_SMTP_PASS || "").replace(/\s+/g, "");
-export const smtpConfigured = () => !!(SMTP_USER && SMTP_PASS);
+// Render's free plan blocks SMTP ports, so the main path is the Gmail API over HTTPS:
+// the owner connects their Gmail once (OAuth, scope gmail.send) and Réza keeps the refresh token, encrypted.
+const G_ID = process.env.GOOGLE_CLIENT_ID, G_SECRET = process.env.GOOGLE_CLIENT_SECRET;
+const G_AUTH = process.env.GOOGLE_AUTH_BASE || "https://accounts.google.com", G_TOKEN = process.env.GOOGLE_TOKEN_BASE || "https://oauth2.googleapis.com", G_API = process.env.GMAIL_API_BASE || "https://gmail.googleapis.com";
+export const googleConfigured = () => !!(G_ID && G_SECRET);
+let gmail = null; // {email, refresh} cached from the database
+async function gmailAccount() {
+  if (gmail) return gmail;
+  const row = (await q(`select email, token from gmail_auth where id = 1`))[0];
+  if (row) { try { gmail = { email: row.email, refresh: open(row.token) }; } catch { gmail = null; } }
+  return gmail;
+}
+export function gmailAuthUrl(redirect, state) {
+  return `${G_AUTH}/o/oauth2/v2/auth?${new URLSearchParams({ client_id: G_ID, redirect_uri: redirect, response_type: "code", access_type: "offline", prompt: "consent", include_granted_scopes: "true",
+    scope: "openid email https://www.googleapis.com/auth/gmail.send", state })}`;
+}
+export async function gmailConnect(code, redirect) {
+  const r = await (await fetch(`${G_TOKEN}/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ code: String(code || ""), client_id: G_ID, client_secret: G_SECRET, redirect_uri: redirect, grant_type: "authorization_code" }) })).json();
+  if (!r.refresh_token) throw new Error("no refresh token: " + JSON.stringify(r.error || r).slice(0, 200));
+  let email = "";
+  try { email = JSON.parse(Buffer.from(String(r.id_token).split(".")[1], "base64url").toString()).email || ""; } catch {}
+  await q(`insert into gmail_auth (id, email, token) values (1, $1, $2) on conflict (id) do update set email = excluded.email, token = excluded.token`, [email, seal(r.refresh_token)]);
+  gmail = { email, refresh: r.refresh_token }; access = null;
+  return email;
+}
+export async function gmailDisconnect() { await q(`delete from gmail_auth where id = 1`); gmail = null; access = null; }
+let access = null; // {token, until}
+async function accessToken(acc) {
+  if (access && access.until > Date.now() + 60e3) return access.token;
+  const r = await (await fetch(`${G_TOKEN}/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: G_ID, client_secret: G_SECRET, refresh_token: acc.refresh, grant_type: "refresh_token" }) })).json();
+  if (!r.access_token) throw new Error("Gmail token: " + JSON.stringify(r.error_description || r.error || r).slice(0, 200));
+  access = { token: r.access_token, until: Date.now() + (r.expires_in || 3000) * 1000 };
+  return access.token;
+}
+async function sendViaApi(acc, mail) {
+  const raw = (await new MailComposer(mail).compile().build()).toString("base64url");
+  const r = await fetch(`${G_API}/gmail/v1/users/me/messages/send`, { method: "POST", headers: { authorization: `Bearer ${await accessToken(acc)}`, "content-type": "application/json" }, body: JSON.stringify({ raw }) });
+  if (!r.ok) throw new Error(`Gmail API ${r.status}: ${(await r.text()).slice(0, 200)}`);
+}
+export const smtpConfigured = () => !!(SMTP_USER && SMTP_PASS) || !!gmail;
+export const senderAddress = () => gmail?.email || SMTP_USER || null;
 let transport = null;
 const smtp = () => transport ||= nodemailer.createTransport(process.env.OUTREACH_SMTP_HOST
   ? { host: process.env.OUTREACH_SMTP_HOST, port: +process.env.OUTREACH_SMTP_PORT || 2525, secure: false, ignoreTLS: true, auth: { user: SMTP_USER, pass: SMTP_PASS } } // tests
   : { service: "gmail", auth: { user: SMTP_USER, pass: SMTP_PASS } });
 export let lastSmtp = null;
 export async function sendOutreachMail(to, m, fromName) {
-  if (!smtpConfigured()) return false;
+  const acc = await gmailAccount();
+  if (!acc && !(SMTP_USER && SMTP_PASS)) return false;
+  const mail = { from: { name: fromName, address: acc ? acc.email : SMTP_USER }, to, subject: m.subject, text: m.text, html: m.html,
+    headers: m.unsub ? { "List-Unsubscribe": `<${m.unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined };
   try {
-    await smtp().sendMail({ from: { name: fromName, address: SMTP_USER }, to, subject: m.subject, text: m.text, html: m.html,
-      headers: m.unsub ? { "List-Unsubscribe": `<${m.unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined });
+    if (acc) await sendViaApi(acc, mail); else await smtp().sendMail(mail);
     lastSmtp = { at: new Date().toISOString(), ok: true }; return true;
   } catch (err) { lastSmtp = { at: new Date().toISOString(), ok: false, error: String(err.message).slice(0, 200) }; console.error("[outreach] smtp", err.message); return false; }
 }
@@ -34,6 +80,7 @@ export async function migrateOutreach() {
     last_at timestamptz, opened_at timestamptz, clicked_at timestamptz,
     created_at timestamptz not null default now())`);
   await q(`create table if not exists outreach_cfg (id int primary key, cfg jsonb not null)`);
+  await q(`create table if not exists gmail_auth (id int primary key, email text, token text not null)`);
   // an early version stored the settings as a JSON string that grew on every save: start clean
   await q(`delete from outreach_cfg where jsonb_typeof(cfg) <> 'object' or length(cfg::text) > 100000`);
 }
@@ -109,7 +156,7 @@ const parisNow = () => {
 };
 let busy = false;
 export async function outreachTick(base, { force = false } = {}) {
-  if (busy || !smtpConfigured()) return 0;
+  if (busy || !(await gmailAccount() || smtpConfigured())) return 0;
   busy = true;
   try {
     const cfg = await getCfg(), now = parisNow();
@@ -135,7 +182,8 @@ export async function outreachTick(base, { force = false } = {}) {
 export async function outreachList() {
   const rows = await q(`select id, email, first, salon, city, lang, status, last_at, opened_at, clicked_at, created_at from outreach order by id desc limit 1000`);
   const by = (s) => rows.filter((r) => s.includes(r.status)).length;
-  return { cfg: await getCfg(), mail: smtpConfigured(), sender: SMTP_USER || null, last: lastSmtp, rows,
+  await gmailAccount();
+  return { cfg: await getCfg(), mail: smtpConfigured(), sender: senderAddress(), api: !!gmail, google: googleConfigured(), last: lastSmtp, rows,
     stats: { total: rows.length, queued: by(["queued"]), sent: rows.filter((r) => r.last_at).length,
       opened: rows.filter((r) => r.opened_at).length, clicked: rows.filter((r) => r.clicked_at).length, replied: by(["replied"]), joined: by(["joined"]), unsub: by(["unsub"]), error: by(["error"]) } };
 }

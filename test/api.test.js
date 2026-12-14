@@ -8,7 +8,7 @@ import net from "node:net";
 import crypto from "node:crypto";
 
 // A stand-in for the Instagram / Graph API so the Instagram flow runs offline.
-const IG_PORT = 3997, IG_SECRET = "igsecret", igSent = [], waSent = [], mails = [], pushes = [];
+const IG_PORT = 3997, IG_SECRET = "igsecret", igSent = [], waSent = [], gmailSent = [], mails = [], pushes = [];
 const igMock = http.createServer((req, res) => {
   let body = ""; const chunks = []; req.on("data", (c) => { chunks.push(c); body += c; });
   req.on("end", () => {
@@ -29,6 +29,15 @@ const igMock = http.createServer((req, res) => {
     if (u.pathname === "/v27.0/111/messages") {
       if (req.headers.authorization !== "Bearer long") return out({ error: { message: "bad token" } });
       const j = JSON.parse(body); waSent.push(j); return out({ messages: [{ id: "wamid.out" + waSent.length }] });
+    }
+    if (u.pathname === "/token") {
+      const f = new URLSearchParams(body), idt = "x." + Buffer.from(JSON.stringify({ email: "reza.test@gmail.com" })).toString("base64url") + ".y";
+      if (f.get("grant_type") === "authorization_code") return out(f.get("code") === "gcode" ? { access_token: "ga1", refresh_token: "gr1", expires_in: 3600, id_token: idt } : { error: "invalid_grant" });
+      return out(f.get("refresh_token") === "gr1" ? { access_token: "ga2", expires_in: 3600 } : { error: "invalid_grant" });
+    }
+    if (u.pathname === "/gmail/v1/users/me/messages/send") {
+      if (!/^Bearer ga[12]$/.test(req.headers.authorization || "")) { res.statusCode = 401; return out({}); }
+      gmailSent.push(Buffer.from(JSON.parse(body).raw, "base64url").toString("utf8")); return out({ id: "g" + gmailSent.length });
     }
     if (u.pathname === "/v27.0/4242") return out({ name: "Lena", username: "lena_ig" });
     res.statusCode = 404; out({});
@@ -131,7 +140,7 @@ before(async () => {
   await new Promise((r) => stMock.listen(ST_PORT, r));
   await new Promise((r) => smtpMock.listen(SMTP_PORT, r));
   proc = spawn("node", ["src/server.js"], { env: { ...process.env, PORT: String(PORT), PGLITE_DIR: DB, REZA_FAKE_AI: "1", CRON_SECRET: "k", DATABASE_URL: process.env.TEST_DATABASE_URL || "", PGSSL: "disable", TELEGRAM_BOT_TOKEN: "", PUBLIC_URL: BASE,
-    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", INSTAGRAM_CONFIG_ID: "cfg9", INSTAGRAM_OPEN: "1", WHATSAPP_CONFIG_ID: "wacfg", OUTREACH_SMTP_USER: "viktor@gmail.test", OUTREACH_SMTP_PASS: "abcd efgh ijkl mnop", OUTREACH_SMTP_HOST: "127.0.0.1", OUTREACH_SMTP_PORT: String(SMTP_PORT), WHATSAPP_OPEN: "1", BREVO_API_KEY: "bk", PUSH_ALLOW_HTTP: "1", MAIL_FROM: "hello@reza.test", MAIL_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
+    INSTAGRAM_APP_ID: "app1", INSTAGRAM_APP_SECRET: IG_SECRET, INSTAGRAM_VERIFY_TOKEN: "vt", INSTAGRAM_CONFIG_ID: "cfg9", INSTAGRAM_OPEN: "1", WHATSAPP_CONFIG_ID: "wacfg", OUTREACH_SMTP_USER: "viktor@gmail.test", OUTREACH_SMTP_PASS: "abcd efgh ijkl mnop", OUTREACH_SMTP_HOST: "127.0.0.1", OUTREACH_SMTP_PORT: String(SMTP_PORT), GOOGLE_CLIENT_ID: "gid", GOOGLE_CLIENT_SECRET: "gsec", GOOGLE_TOKEN_BASE: `http://localhost:${IG_PORT}`, GMAIL_API_BASE: `http://localhost:${IG_PORT}`, WHATSAPP_OPEN: "1", BREVO_API_KEY: "bk", PUSH_ALLOW_HTTP: "1", MAIL_FROM: "hello@reza.test", MAIL_API_BASE: `http://localhost:${IG_PORT}`, IG_GRAPH_BASE: `http://localhost:${IG_PORT}`,
     ADMIN_EMAILS: "boss@test.dev", STRIPE_SECRET_KEY: "sk_test_x", STRIPE_WEBHOOK_SECRET: ST_HOOK, STRIPE_API_BASE: `http://localhost:${ST_PORT}` }, stdio: "inherit" });
   for (let i = 0; i < 60; i++) { try { if ((await fetch(BASE + "/api/health")).ok) return; } catch {} await wait(250); }
   throw new Error("server did not start");
@@ -729,6 +738,20 @@ test("outreach: admin imports contacts, letters are personalised, sent slowly, u
   assert.match(await (await fetch(`${BASE}/u/${un}`)).text(), /Вы отписались/);
   L = (await call("/api/admin/outreach")).json;
   assert.equal(L.stats.clicked, 1); assert.equal(L.stats.unsub, 1); assert.equal(L.stats.sent, 2);
+  // Gmail through the Google API (Render's free plan blocks SMTP)
+  const go2 = await fetch(BASE + "/api/admin/gmail/connect", { headers: { cookie }, redirect: "manual" });
+  const g = new URL(go2.headers.get("location"));
+  assert.equal(g.searchParams.get("scope"), "openid email https://www.googleapis.com/auth/gmail.send");
+  const cb = await fetch(`${BASE}/api/admin/gmail/callback?code=gcode&state=${encodeURIComponent(g.searchParams.get("state"))}`, { headers: { cookie }, redirect: "manual" });
+  assert.match(cb.headers.get("location"), /gmail=ok/);
+  L = (await call("/api/admin/outreach")).json;
+  assert.equal(L.api, true); assert.equal(L.sender, "reza.test@gmail.com");
+  assert.equal((await call("/api/admin/outreach/preview", { method: "POST", body: { lang: "fr", step: 1, send: true } })).json.sent, true);
+  assert.match(gmailSent.at(-1), /^From: .*<reza\.test@gmail\.com>/m); assert.match(gmailSent.at(-1), /To: boss@test\.dev/);
+  const bad = await fetch(`${BASE}/api/admin/gmail/callback?code=gcode&state=forged`, { headers: { cookie }, redirect: "manual" });
+  assert.match(bad.headers.get("location"), /gmail=denied/);
+  await call("/api/admin/gmail/disconnect", { method: "POST", body: {} });
+  assert.equal((await call("/api/admin/outreach")).json.api, false);
   await call("/api/admin/outreach/cfg", { method: "PUT", body: { active: false } });
   cookie = keep;
 });

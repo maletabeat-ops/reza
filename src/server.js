@@ -24,7 +24,7 @@ import { lockedDoc, blockedDoc } from "./access.js";
 import { countryOf, isBlockedCountry } from "./geo.js";
 import { CURRENCIES } from "./geo.js";
 import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, refreshTier, payingFriends, validWebhook, handleWebhook as handleStripeWebhook, stripeDiagnose, setCancelAtEnd, refreshFromStripe } from "./billing.js";
-import { sendOutreachMail, migrateOutreach, outreachTick, outreachList, setCfg as setOutreachCfg, importContacts, markContact, deleteContact, trackOpen, trackClick, unsubscribe, markJoined, render as renderOutreach, getCfg as getOutreachCfg } from "./outreach.js";
+import { googleConfigured, gmailAuthUrl, gmailConnect, gmailDisconnect, sendOutreachMail, migrateOutreach, outreachTick, outreachList, setCfg as setOutreachCfg, importContacts, markContact, deleteContact, trackOpen, trackClick, unsubscribe, markJoined, render as renderOutreach, getCfg as getOutreachCfg } from "./outreach.js";
 import { waConfigured, waVerifyToken, waClientConfig, connectWhatsApp, disconnectWhatsApp, waSend, waPhoneForBusiness, handleWaWebhook, migrateWhatsApp, waLog } from "./whatsapp.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram, igDiagnose, igLog } from "./instagram.js";
 
@@ -749,6 +749,14 @@ app.post("/api/admin/outreach/preview", auth, adminOnly, async (c) => {
   if (b.send) return c.json({ sent: await sendOutreachMail(c.get("user").email, { ...m, subject: "[TEST] " + m.subject, unsub: null }, cfg.fromName) });
   return c.json({ subject: m.subject, text: m.text });
 });
+const GMAIL_REDIRECT = (c) => `${base(c)}/api/admin/gmail/callback`;
+app.get("/api/admin/gmail/connect", auth, adminOnly, (c) => googleConfigured() ? c.redirect(gmailAuthUrl(GMAIL_REDIRECT(c), makeSession(c.get("user").id, 0.02))) : c.redirect("/#admin"));
+app.get("/api/admin/gmail/callback", auth, adminOnly, async (c) => {
+  if (readSession(c.req.query("state")) !== c.get("user").id || c.req.query("error")) return c.redirect("/?gmail=denied#admin");
+  try { await gmailConnect(c.req.query("code"), GMAIL_REDIRECT(c)); return c.redirect("/?gmail=ok#admin"); }
+  catch (err) { console.error("[gmail] connect:", err.message); return c.redirect("/?gmail=error#admin"); }
+});
+app.post("/api/admin/gmail/disconnect", auth, adminOnly, async (c) => { await gmailDisconnect(); return c.json({ ok: true }); });
 app.post("/api/admin/outreach/send-now", auth, adminOnly, async (c) => c.json({ sent: await outreachTick(base(c), { force: true }) }));
 app.post("/api/admin/outreach/:id", auth, adminOnly, async (c) => {
   const b = await c.req.json().catch(() => ({}));
