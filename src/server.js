@@ -822,6 +822,15 @@ for (const [path, kind] of [["/privacy", "privacy"], ["/terms", "terms"], ["/dat
 }
 
 // ---------- web app ----------
+// search engines: what to crawl, the list of public pages, and the Google Search Console file
+const SITE = () => PUBLIC_URL || "https://www.monreza.fr";
+app.get("/robots.txt", (c) => c.text(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /o/\nDisallow: /u/\nDisallow: /cal/\nSitemap: ${SITE()}/sitemap.xml\n`));
+app.get("/sitemap.xml", (c) => {
+  const urls = ["/", "/mentions-legales", "/privacy?lang=fr", "/terms?lang=fr"].map((u) => `<url><loc>${SITE()}${u.replace(/&/g, "&amp;")}</loc></url>`).join("");
+  return c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`, 200, { "content-type": "application/xml" });
+});
+// GOOGLE_SITE_FILE = the file name Search Console gives (e.g. google1a2b3c.html)
+app.get("/:gfile{google[a-z0-9]+\\.html}", (c) => c.req.param("gfile") === process.env.GOOGLE_SITE_FILE ? c.text(`google-site-verification: ${c.req.param("gfile")}`) : c.notFound());
 app.get("/m/:slug", (c) => c.redirect(`/#m-${encodeURIComponent(c.req.param("slug"))}`));
 app.get("/find", (c) => c.redirect("/#find"));
 app.use("/*", serveStatic({ root: "./public" }));
