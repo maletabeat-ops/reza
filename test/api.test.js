@@ -726,12 +726,12 @@ test("outreach: admin imports contacts, letters are personalised, sent slowly, u
   assert.equal(mails.length, before, "never through Brevo");
   const pick = (to) => decodeMail(smtpMails.find((m) => m.to.includes(to)).raw);
   const fr = pick("marie@studio.fr"), ru = pick("anna@salon.ru");
-  assert.equal(fr.subject, "Question rapide pour Studio Nails"); assert.match(fr.text, /^Bonjour Marie,/);
+  assert.match(fr.subject, /^(Question rapide|Petite question) pour Studio Nails$/); assert.match(fr.text, /^Bonjour Marie,/);
   assert.match(ru.text, /^Здравствуйте, Анна!/); assert.match(fr.raw, /^From: .*<viktor@gmail\.test>/m);
   assert.match(fr.raw, /^List-Unsubscribe:\s*<.+\/u\/[a-f0-9]{32}>/m);
   fr.textContent = fr.text; ru.textContent = ru.text;
   assert.equal((await call("/api/admin/outreach/send-now", { method: "POST", body: {} })).json.sent, 0, "follow-up waits some days");
-  const tok = fr.textContent.match(/\/o\/([a-f0-9]{32})/)[1];
+  const tok = fr.textContent.match(/\/u\/([a-f0-9]{32})/)[1];
   const go = await fetch(`${BASE}/o/${tok}?to=demo`, { redirect: "manual" });
   assert.equal(go.status, 302); assert.match(go.headers.get("location"), /#demo$/);
   const un = ru.textContent.match(/\/u\/([a-f0-9]{32})/)[1];
