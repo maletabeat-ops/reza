@@ -86,19 +86,21 @@ export async function migrateOutreach() {
 }
 
 const DEFAULT_TPL = {
-  fr: { s1: "Question rapide pour {salon}", b1: "Bonjour {prenom},\n\nJe m'appelle Viktor, je développe Réza : une assistante IA qui répond à vos clientes sur Instagram, WhatsApp et Telegram, donne les prix et les créneaux libres et prend les rendez-vous, même pendant vos prestations.\n\nEst-ce que ça ferait gagner du temps à {salon} ? Un mois gratuit, sans carte bancaire : {lien}\n\nSi ce n'est pas pour vous, répondez simplement « non » et je ne vous écrirai plus.\n\nBelle journée,\nViktor",
-    s2: "Re: Question rapide pour {salon}", b2: "Bonjour {prenom},\n\nPetite relance : vous pouvez essayer Réza en 2 minutes, la démo marche sans inscription : {demo}\n\nViktor" },
+  fr: { s1: "{Question rapide|Petite question} pour {salon}", b1: "Bonjour {prenom},\n\n{Je m'appelle Viktor, j'habite à Cogolin et je développe|Je suis Viktor, de Cogolin. Je développe} Réza : une assistante IA qui répond à vos clientes sur Instagram et WhatsApp, donne les prix et les créneaux libres et prend les rendez-vous{, même pendant vos prestations| pendant que vous travaillez}.\n\n{Est-ce que ça ferait gagner du temps à {salon} ?|Les messages des clientes vous prennent beaucoup de temps ?} {Si oui, je peux vous montrer en 2 minutes, et le premier mois est offert.|Si ça vous intéresse, je vous montre en 2 minutes : le premier mois est gratuit.}\n\nSi ce n'est pas pour vous, répondez simplement « non » et je ne vous écrirai plus.\n\nBelle journée,\nViktor",
+    s2: "Re: {Question rapide|Petite question} pour {salon}", b2: "Bonjour {prenom},\n\n{Petite relance|Je me permets de revenir vers vous} : vous pouvez essayer Réza en 2 minutes, la démo marche sans inscription : {demo}\n\n{Bonne journée|Belle journée},\nViktor" },
   ru: { s1: "Короткий вопрос для {salon}", b1: "Здравствуйте{, имя}!\n\nМеня зовут Виктор, я делаю Réza — ИИ-администратора, который отвечает вашим клиентам в Instagram, WhatsApp и Telegram, называет цены и свободное время и записывает, даже пока вы работаете.\n\nСэкономит ли это время {salon}? Месяц бесплатно, без карты: {lien}\n\nЕсли неинтересно, просто ответьте «нет», и я больше не напишу.\n\nХорошего дня,\nВиктор",
     s2: "Re: Короткий вопрос для {salon}", b2: "Здравствуйте{, имя}!\n\nКоротко напомню: Réza можно попробовать за 2 минуты, демо работает без регистрации: {demo}\n\nВиктор" },
   en: { s1: "Quick question for {salon}", b1: "Hi {prenom},\n\nI'm Viktor and I build Réza: an AI assistant that answers your clients on Instagram, WhatsApp and Telegram, gives prices and free slots and books appointments, even while you work.\n\nWould it save {salon} time? One month free, no card: {lien}\n\nIf it's not for you, just reply \"no\" and I won't write again.\n\nViktor",
     s2: "Re: Quick question for {salon}", b2: "Hi {prenom},\n\nA quick follow-up: you can try Réza in 2 minutes, the demo works without signing up: {demo}\n\nViktor" },
 };
+const OLD_FR = new Set(["Question rapide pour {salon}", "Re: Question rapide pour {salon}", "Bonjour {prenom},\n\nJe m'appelle Viktor, je développe Réza : une assistante IA qui répond à vos clientes sur Instagram, WhatsApp et Telegram, donne les prix et les créneaux libres et prend les rendez-vous, même pendant vos prestations.\n\nEst-ce que ça ferait gagner du temps à {salon} ? Un mois gratuit, sans carte bancaire : {lien}\n\nSi ce n'est pas pour vous, répondez simplement « non » et je ne vous écrirai plus.\n\nBelle journée,\nViktor", "Bonjour {prenom},\n\nPetite relance : vous pouvez essayer Réza en 2 minutes, la démo marche sans inscription : {demo}\n\nViktor"]);
 const DEFAULT = { active: false, perDay: 30, followDays: 4, fromName: "Viktor de Réza", tpl: DEFAULT_TPL, day: "", sentToday: 0 };
 export async function getCfg() {
   let r = (await q(`select cfg from outreach_cfg where id = 1`))[0]?.cfg || {};
   if (typeof r === "string") { try { r = JSON.parse(r); } catch { r = {}; } }
   if (!r || typeof r !== "object") r = {};
   const pick = Object.fromEntries(Object.keys(DEFAULT).filter((k) => k in r).map((k) => [k, r[k]])); // known keys only
+  if (r.tpl?.fr && typeof r.tpl.fr === "object") for (const k of Object.keys(r.tpl.fr)) if (OLD_FR.has(r.tpl.fr[k])) delete r.tpl.fr[k]; // untouched old default → new one
   const tpl = Object.fromEntries(Object.keys(DEFAULT_TPL).map((lg) => [lg, { ...DEFAULT_TPL[lg], ...((r.tpl && typeof r.tpl[lg] === "object") ? r.tpl[lg] : {}) }]));
   return { ...DEFAULT, ...pick, tpl };
 }
@@ -137,13 +139,15 @@ const fill = (s, c, links) => String(s)
   .replace(/ \{prenom\}/g, c.first ? " " + c.first : "").replace(/\{, имя\}/g, c.first ? ", " + c.first : "")
   .replace(/\{prenom\}/g, c.first || "").replace(/\{salon\}/g, c.salon || (c.lang === "ru" ? "вашего салона" : c.lang === "en" ? "your salon" : "votre salon"))
   .replace(/\{ville\}/g, c.city || "").replace(/\{lien\}/g, links.go).replace(/\{demo\}/g, links.demo);
+const spin = (s, seed) => { let i = 0; return String(s).replace(/\{([^{}]*\|[^{}]*)\}/g, (_, o) => { const opts = o.split("|"); const h = crypto.createHash("md5").update(seed + ":" + i++).digest(); return opts[h[0] % opts.length]; }); };
 const FOOT = { fr: "Ne plus recevoir ces e-mails", ru: "Отписаться от писем", en: "Unsubscribe" };
 export function render(cfg, c, step, base) {
   const t = cfg.tpl[c.lang] || cfg.tpl.fr;
   const links = { go: `${base}/o/${c.token}`, demo: `${base}/o/${c.token}?to=demo` }, unsub = `${base}/u/${c.token}`;
   const who = [process.env.LEGAL_NAME, process.env.LEGAL_SIRET && "SIRET " + process.env.LEGAL_SIRET, process.env.LEGAL_ADDRESS].filter(Boolean).join(" · ");
-  const subject = fill(t["s" + step], c, links);
-  const text = `${fill(t["b" + step], c, links)}\n\n—\nRéza · monreza.fr${who ? " · " + who : ""}\n${FOOT[c.lang] || FOOT.fr} : ${unsub}`;
+  const seed = c.token || c.email || "";
+  const subject = spin(fill(t["s" + step], c, links), seed);
+  const text = `${spin(fill(t["b" + step], c, links), seed)}\n\n—\nRéza · monreza.fr${who ? " · " + who : ""}\n${FOOT[c.lang] || FOOT.fr} : ${unsub}`;
   const esc = (x) => x.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
   const html = `<div style="font:15px/1.55 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1a1a1a;max-width:560px">${esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, "<br>")}</div>`;
   return { subject, text, html, unsub };
