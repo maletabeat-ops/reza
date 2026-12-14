@@ -24,6 +24,7 @@ import { lockedDoc, blockedDoc } from "./access.js";
 import { countryOf, isBlockedCountry } from "./geo.js";
 import { CURRENCIES } from "./geo.js";
 import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, refreshTier, payingFriends, validWebhook, handleWebhook as handleStripeWebhook, stripeDiagnose, setCancelAtEnd, refreshFromStripe } from "./billing.js";
+import { migrateOutreach, outreachTick, outreachList, setCfg as setOutreachCfg, importContacts, markContact, deleteContact, trackOpen, trackClick, unsubscribe, markJoined, render as renderOutreach, getCfg as getOutreachCfg } from "./outreach.js";
 import { waConfigured, waVerifyToken, waClientConfig, connectWhatsApp, disconnectWhatsApp, waSend, waPhoneForBusiness, handleWaWebhook, migrateWhatsApp, waLog } from "./whatsapp.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram, igDiagnose, igLog } from "./instagram.js";
 
@@ -92,6 +93,7 @@ app.post("/api/auth/signup", async (c) => {
   if (isBlockedCountry(countryOf(doc.biz.tz)) || doc.biz.cur === "₽") return bad(c, "region_blocked", 403);
   const userId = newId("u_");
   await q(`insert into users (id, email, name, pass) values ($1,$2,$3,$4)`, [userId, email, name, hashPassword(password)]);
+  markJoined(email).catch(() => {});
   // time zone from the owner's device (validated), currency chosen in the form; sensible defaults otherwise
   const tzOk = (tz) => { try { new Intl.DateTimeFormat("en", { timeZone: tz }); return true; } catch { return false; } };
   doc.biz.tz = typeof doc.biz.tz === "string" && tzOk(doc.biz.tz) ? doc.biz.tz : TZ_DEFAULT[locale];
@@ -734,6 +736,41 @@ app.post("/api/whatsapp/webhook", async (c) => {
   return c.text("EVENT_RECEIVED");
 });
 
+// ---------- prospecting e-mails (admin only) ----------
+const adminOnly = async (c, next) => (isAdmin(c.get("user")?.email) ? next() : bad(c, "forbidden", 403));
+const base = (c) => PUBLIC_URL || new URL(c.req.url).origin;
+app.get("/api/admin/outreach", auth, adminOnly, async (c) => c.json(await outreachList()));
+app.put("/api/admin/outreach/cfg", auth, adminOnly, async (c) => c.json({ cfg: await setOutreachCfg(await c.req.json().catch(() => ({}))) }));
+app.post("/api/admin/outreach/import", auth, adminOnly, async (c) => { const b = await c.req.json().catch(() => ({})); return c.json(await importContacts(b.text, ["fr", "ru", "en"].includes(b.lang) ? b.lang : "fr")); });
+app.post("/api/admin/outreach/preview", auth, adminOnly, async (c) => {
+  const b = await c.req.json().catch(() => ({})), cfg = await getOutreachCfg();
+  const lang = ["fr", "ru", "en"].includes(b.lang) ? b.lang : "fr", step = b.step === 2 ? 2 : 1;
+  const m = renderOutreach(cfg, { first: lang === "ru" ? "Анна" : "Marie", salon: "Studio Test", city: "Lyon", lang, token: "preview" }, step, base(c));
+  if (b.send) return c.json({ sent: await sendMail(c.get("user").email, "[TEST] " + m.subject, m.text, m.html, { fromName: cfg.fromName, fromEmail: process.env.OUTREACH_FROM || undefined, replyTo: process.env.OUTREACH_REPLY_TO || undefined }) });
+  return c.json({ subject: m.subject, text: m.text });
+});
+app.post("/api/admin/outreach/send-now", auth, adminOnly, async (c) => c.json({ sent: await outreachTick(base(c), { force: true }) }));
+app.post("/api/admin/outreach/:id", auth, adminOnly, async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  if (b.delete) await deleteContact(c.req.param("id")); else await markContact(c.req.param("id"), b.status);
+  return c.json({ ok: true });
+});
+const PIXEL = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
+app.get("/o/:file", async (c) => {
+  const f = c.req.param("file"), m = f.match(/^([a-f0-9]{32})(\.gif)?$/);
+  if (m && m[2]) { await trackOpen(m[1]).catch(() => {}); return c.body(PIXEL, 200, { "content-type": "image/gif", "cache-control": "no-store" }); }
+  if (m) await trackClick(m[1]).catch(() => {});
+  return c.redirect(c.req.query("to") === "demo" ? "/?ref=mail#demo" : "/?ref=mail");
+});
+const UNSUB = { fr: ["Désinscription confirmée", "Vous ne recevrez plus d'e-mails de Réza."], ru: ["Вы отписались", "Больше писем от Réza не будет."], en: ["You are unsubscribed", "You won't get any more e-mails from Réza."] };
+const unsubPage = async (c) => {
+  const t = c.req.param("token"), r = /^[a-f0-9]{32}$/.test(t) ? await unsubscribe(t) : [];
+  const [h, p] = UNSUB[r[0]?.lang] || UNSUB.fr;
+  return c.html(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Réza</title><body style="font:16px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;background:#F4F1EC;color:#120D10;display:grid;place-items:center;min-height:90vh;margin:0;padding:16px"><div style="max-width:420px;text-align:center"><h1 style="font-size:22px">${h}</h1><p>${p}</p></div></body>`);
+};
+app.get("/u/:token", unsubPage);
+app.post("/u/:token", unsubPage);
+
 // ---------- reminders (call every hour from a scheduler) ----------
 app.all("/api/cron/reminders", async (c) => {
   const key = process.env.CRON_SECRET;
@@ -798,7 +835,7 @@ process.on("uncaughtException", (err) => { console.error("[uncaught]", err); rep
 export { app };
 if (process.env.REZA_NO_LISTEN !== "1") {
   await initDb();
-  await migrateInstagram(); await migrateWhatsApp();
+  await migrateInstagram(); await migrateWhatsApp(); await migrateOutreach();
   await migratePush();
   await migrateAdmin();
   // emergency access for the owner of Réza: set ADMIN_NEW_PASSWORD in Render, log in, then delete it
@@ -810,5 +847,6 @@ if (process.env.REZA_NO_LISTEN !== "1") {
   const port = Number(process.env.PORT || 3000);
   serve({ fetch: app.fetch, port }, () => console.log(`Reza is running on http://localhost:${port}`));
   setInterval(() => runReminders().catch((e) => console.error("[reminders]", e)), 30 * 60e3).unref();
+  setInterval(() => outreachTick(PUBLIC_URL).catch((e) => console.error("[outreach]", e)), 10 * 60e3).unref();
   setupTelegram(PUBLIC_URL).catch((e) => console.error("[tg] setup failed", e));
 }

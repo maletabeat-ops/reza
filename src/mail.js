@@ -8,7 +8,7 @@ const REPLY_TO = (process.env.CONTACT_EMAIL || "").trim() || null;
 const BASE = process.env.MAIL_API_BASE || "https://api.brevo.com";
 export const mailConfigured = () => !!(KEY && FROM);
 
-export async function sendMail(to, subject, text, htmlOverride) {
+export async function sendMail(to, subject, text, htmlOverride, opts = {}) {
   if (!mailConfigured() || !to) return false;
   const esc = (s) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
   const html = htmlOverride || `<div style="font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;color:#120D10">${esc(text)
@@ -17,8 +17,9 @@ export async function sendMail(to, subject, text, htmlOverride) {
     const r = await fetch(`${BASE}/v3/smtp/email`, {
       method: "POST",
       headers: { "api-key": KEY, "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ sender: { email: FROM, name: "Réza" }, to: [{ email: to }], subject, textContent: text, htmlContent: html,
-        ...(REPLY_TO ? { replyTo: { email: REPLY_TO, name: "Réza" } } : {}) }),
+      body: JSON.stringify({ sender: { email: opts.fromEmail || FROM, name: opts.fromName || "Réza" }, to: [{ email: to }], subject, textContent: text, htmlContent: html,
+        ...(opts.replyTo || REPLY_TO ? { replyTo: { email: opts.replyTo || REPLY_TO, name: opts.fromName || "Réza" } } : {}),
+        ...(opts.headers ? { headers: opts.headers } : {}), ...(opts.tags ? { tags: opts.tags } : {}) }),
     });
     lastMail = { at: new Date().toISOString(), status: r.status, ok: r.ok, answer: (await r.text()).slice(0, 300) };
     if (!r.ok) console.error("[mail] send failed", lastMail.status, lastMail.answer);

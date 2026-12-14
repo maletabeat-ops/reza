@@ -666,6 +666,39 @@ test("owner statistics: only for the admin, anonymous visit counters", async () 
   cookie = keep;
 });
 
+test("outreach: admin imports contacts, letters are personalised, sent slowly, unsubscribe and tracking work", async () => {
+  assert.ok([401, 403].includes((await call("/api/admin/outreach")).status), "not for regular pros");
+  const keep = cookie; cookie = "";
+  const login = await call("/api/auth/login", { method: "POST", body: { email: "boss@test.dev", password: "secret1" } });
+  if (login.status !== 200) await call("/api/auth/signup", { method: "POST", body: { name: "Boss", email: "boss@test.dev", password: "secret1", sphere: "beauty", locale: "ru", doc } });
+  const imp = await call("/api/admin/outreach/import", { method: "POST", body: { lang: "fr", text: "marie@studio.fr; Marie; Studio Nails; Lyon\nnot-an-email\nMARIE@studio.fr\nanna@salon.ru;Анна;Салон Анна;Москва;ru\nboss@test.dev" } });
+  assert.deepEqual(imp.json, { added: 3, skipped: 2 });
+  let L = (await call("/api/admin/outreach")).json;
+  assert.equal(L.rows.find((r) => r.email === "boss@test.dev").status, "joined", "already a user: never written to");
+  assert.equal((await call("/api/admin/outreach/send-now", { method: "POST", body: {} })).json.sent, 0, "paused by default");
+  const pv = (await call("/api/admin/outreach/preview", { method: "POST", body: { lang: "ru", step: 1 } })).json;
+  assert.match(pv.text, /Здравствуйте, Анна!/); assert.match(pv.text, /Отписаться/);
+  await call("/api/admin/outreach/cfg", { method: "PUT", body: { active: true, perDay: 10 } });
+  const before = mails.length;
+  assert.equal((await call("/api/admin/outreach/send-now", { method: "POST", body: {} })).json.sent, 2);
+  const sent = mails.slice(before);
+  const fr = sent.find((m) => m.to[0].email === "marie@studio.fr"), ru = sent.find((m) => m.to[0].email === "anna@salon.ru");
+  assert.equal(fr.subject, "Question rapide pour Studio Nails"); assert.match(fr.textContent, /^Bonjour Marie,/);
+  assert.match(ru.textContent, /^Здравствуйте, Анна!/); assert.equal(fr.sender.name, "Viktor de Réza");
+  assert.match(fr.headers["List-Unsubscribe"], /\/u\/[a-f0-9]{32}>$/);
+  assert.equal((await call("/api/admin/outreach/send-now", { method: "POST", body: {} })).json.sent, 0, "follow-up waits some days");
+  const tok = fr.textContent.match(/\/o\/([a-f0-9]{32})/)[1];
+  assert.equal((await fetch(`${BASE}/o/${tok}.gif`)).headers.get("content-type"), "image/gif");
+  const go = await fetch(`${BASE}/o/${tok}?to=demo`, { redirect: "manual" });
+  assert.equal(go.status, 302); assert.match(go.headers.get("location"), /#demo$/);
+  const un = ru.textContent.match(/\/u\/([a-f0-9]{32})/)[1];
+  assert.match(await (await fetch(`${BASE}/u/${un}`)).text(), /Вы отписались/);
+  L = (await call("/api/admin/outreach")).json;
+  assert.equal(L.stats.opened, 1); assert.equal(L.stats.clicked, 1); assert.equal(L.stats.unsub, 1); assert.equal(L.stats.sent, 2);
+  await call("/api/admin/outreach/cfg", { method: "PUT", body: { active: false } });
+  cookie = keep;
+});
+
 test("public demo answers without an account and shows the booking it made", async () => {
   const salon = await call("/api/demo/salon?locale=fr");
   assert.equal(salon.json.name, "Atelier Inès");

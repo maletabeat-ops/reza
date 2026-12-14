@@ -1,0 +1,124 @@
+// Prospecting e-mails from the owner of Réza to beauty pros (B2B). Sent slowly through Brevo on weekdays,
+// each one personalised, with a one-click unsubscribe and one follow-up; replies go to the owner's inbox.
+// French rules for B2B prospecting (CNIL): the offer relates to the recipient's job, the sender is identified,
+// and anyone can opt out in one click; opted-out addresses are never written to again.
+import crypto from "node:crypto";
+import { q } from "./db.js";
+import { sendMail, mailConfigured } from "./mail.js";
+
+export async function migrateOutreach() {
+  await q(`create table if not exists outreach (
+    id serial primary key,
+    email text not null unique,
+    first text, salon text, city text, lang text not null default 'fr',
+    status text not null default 'queued',
+    token text not null unique,
+    last_at timestamptz, opened_at timestamptz, clicked_at timestamptz,
+    created_at timestamptz not null default now())`);
+  await q(`create table if not exists outreach_cfg (id int primary key, cfg jsonb not null)`);
+}
+
+const DEFAULT_TPL = {
+  fr: { s1: "Question rapide pour {salon}", b1: "Bonjour {prenom},\n\nJe m'appelle Viktor, je développe Réza : une assistante IA qui répond à vos clientes sur Instagram, WhatsApp et Telegram, donne les prix et les créneaux libres et prend les rendez-vous, même pendant vos prestations.\n\nEst-ce que ça ferait gagner du temps à {salon} ? Un mois gratuit, sans carte bancaire : {lien}\n\nSi ce n'est pas pour vous, répondez simplement « non » et je ne vous écrirai plus.\n\nBelle journée,\nViktor",
+    s2: "Re: Question rapide pour {salon}", b2: "Bonjour {prenom},\n\nPetite relance : vous pouvez essayer Réza en 2 minutes, la démo marche sans inscription : {demo}\n\nViktor" },
+  ru: { s1: "Короткий вопрос для {salon}", b1: "Здравствуйте{, имя}!\n\nМеня зовут Виктор, я делаю Réza — ИИ-администратора, который отвечает вашим клиентам в Instagram, WhatsApp и Telegram, называет цены и свободное время и записывает, даже пока вы работаете.\n\nСэкономит ли это время {salon}? Месяц бесплатно, без карты: {lien}\n\nЕсли неинтересно, просто ответьте «нет», и я больше не напишу.\n\nХорошего дня,\nВиктор",
+    s2: "Re: Короткий вопрос для {salon}", b2: "Здравствуйте{, имя}!\n\nКоротко напомню: Réza можно попробовать за 2 минуты, демо работает без регистрации: {demo}\n\nВиктор" },
+  en: { s1: "Quick question for {salon}", b1: "Hi {prenom},\n\nI'm Viktor and I build Réza: an AI assistant that answers your clients on Instagram, WhatsApp and Telegram, gives prices and free slots and books appointments, even while you work.\n\nWould it save {salon} time? One month free, no card: {lien}\n\nIf it's not for you, just reply \"no\" and I won't write again.\n\nViktor",
+    s2: "Re: Quick question for {salon}", b2: "Hi {prenom},\n\nA quick follow-up: you can try Réza in 2 minutes, the demo works without signing up: {demo}\n\nViktor" },
+};
+const DEFAULT = { active: false, perDay: 30, followDays: 4, fromName: "Viktor de Réza", tpl: DEFAULT_TPL, day: "", sentToday: 0 };
+export async function getCfg() {
+  const r = (await q(`select cfg from outreach_cfg where id = 1`))[0]?.cfg || {};
+  return { ...DEFAULT, ...r, tpl: { ...DEFAULT_TPL, ...(r.tpl || {}) } };
+}
+const saveCfg = (cfg) => q(`insert into outreach_cfg (id, cfg) values (1, $1) on conflict (id) do update set cfg = excluded.cfg`, [JSON.stringify(cfg)]);
+export async function setCfg(b) {
+  const cfg = await getCfg();
+  if (typeof b.active === "boolean") cfg.active = b.active;
+  if (b.perDay != null) cfg.perDay = Math.max(1, Math.min(100, Math.round(+b.perDay || 30)));
+  if (b.followDays != null) cfg.followDays = Math.max(2, Math.min(14, Math.round(+b.followDays || 4)));
+  if (typeof b.fromName === "string" && b.fromName.trim()) cfg.fromName = b.fromName.trim().slice(0, 60);
+  if (b.tpl && typeof b.tpl === "object") for (const lg of Object.keys(DEFAULT_TPL)) if (b.tpl[lg]) {
+    const t = b.tpl[lg]; cfg.tpl[lg] = Object.fromEntries(["s1", "b1", "s2", "b2"].map((k) => [k, String(t[k] ?? cfg.tpl[lg][k]).slice(0, k[0] === "s" ? 150 : 3000)]));
+  }
+  await saveCfg(cfg); return cfg;
+}
+
+const EMAIL = /^[^\s@<>"]{1,64}@[^\s@<>"]{1,190}\.[a-z]{2,}$/i;
+// one contact per line: email; first name; salon; city; lang (comma, semicolon or tab)
+export async function importContacts(text, defLang = "fr") {
+  let added = 0, skipped = 0;
+  for (const line of String(text || "").split(/\r?\n/).slice(0, 2000)) {
+    const parts = line.split(/[;\t,]/).map((x) => x.trim());
+    const email = parts.find((x) => EMAIL.test(x))?.toLowerCase();
+    if (!email) { if (line.trim()) skipped++; continue; }
+    const rest = parts.filter((x) => x && x.toLowerCase() !== email);
+    const lang = ["fr", "ru", "en"].includes((rest[3] || "").toLowerCase()) ? rest[3].toLowerCase() : defLang;
+    const user = (await q(`select 1 from users where email = $1`, [email])).length;
+    const r = await q(`insert into outreach (email, first, salon, city, lang, status, token) values ($1,$2,$3,$4,$5,$6,$7) on conflict (email) do nothing returning id`,
+      [email, (rest[0] || "").slice(0, 60), (rest[1] || "").slice(0, 100), (rest[2] || "").slice(0, 60), lang, user ? "joined" : "queued", crypto.randomBytes(16).toString("hex")]);
+    if (r.length) added++; else skipped++;
+  }
+  return { added, skipped };
+}
+
+const fill = (s, c, links) => String(s)
+  .replace(/ \{prenom\}/g, c.first ? " " + c.first : "").replace(/\{, имя\}/g, c.first ? ", " + c.first : "")
+  .replace(/\{prenom\}/g, c.first || "").replace(/\{salon\}/g, c.salon || (c.lang === "ru" ? "вашего салона" : c.lang === "en" ? "your salon" : "votre salon"))
+  .replace(/\{ville\}/g, c.city || "").replace(/\{lien\}/g, links.go).replace(/\{demo\}/g, links.demo);
+const FOOT = { fr: "Ne plus recevoir ces e-mails", ru: "Отписаться от писем", en: "Unsubscribe" };
+export function render(cfg, c, step, base) {
+  const t = cfg.tpl[c.lang] || cfg.tpl.fr;
+  const links = { go: `${base}/o/${c.token}`, demo: `${base}/o/${c.token}?to=demo` }, unsub = `${base}/u/${c.token}`;
+  const who = [process.env.LEGAL_NAME, process.env.LEGAL_SIRET && "SIRET " + process.env.LEGAL_SIRET, process.env.LEGAL_ADDRESS].filter(Boolean).join(" · ");
+  const subject = fill(t["s" + step], c, links);
+  const text = `${fill(t["b" + step], c, links)}\n\n—\nRéza · monreza.fr${who ? " · " + who : ""}\n${FOOT[c.lang] || FOOT.fr} : ${unsub}`;
+  const esc = (x) => x.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+  const html = `<div style="font:15px/1.55 -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1a1a1a;max-width:560px">${esc(text).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>').replace(/\n/g, "<br>")}<img src="${base}/o/${c.token}.gif" width="1" height="1" alt="" style="display:block;border:0"></div>`;
+  return { subject, text, html, unsub };
+}
+
+// Weekdays 9:00–18:00 Paris time, a few e-mails per run, never more than perDay a day.
+const parisNow = () => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", weekday: "short", hour: "2-digit", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, hour: +p.hour, weekend: p.weekday === "Sat" || p.weekday === "Sun" };
+};
+let busy = false;
+export async function outreachTick(base, { force = false } = {}) {
+  if (busy || !mailConfigured()) return 0;
+  busy = true;
+  try {
+    const cfg = await getCfg(), now = parisNow();
+    if (!cfg.active) return 0;
+    if (!force && (now.weekend || now.hour < 9 || now.hour >= 18)) return 0;
+    if (cfg.day !== now.day) { cfg.day = now.day; cfg.sentToday = 0; }
+    const room = Math.min(force ? 50 : 4, cfg.perDay - cfg.sentToday);
+    if (room <= 0) return 0;
+    const due = await q(`(select *, 2 as step from outreach where status = 'sent1' and last_at < now() - make_interval(days => $1) order by last_at limit $2)
+                         union all (select *, 1 as step from outreach where status = 'queued' order by id limit $2)`, [cfg.followDays, room]);
+    let n = 0;
+    for (const c of due.slice(0, room)) {
+      const m = render(cfg, c, c.step, base);
+      const ok = await sendMail(c.email, m.subject, m.text, m.html, { fromName: cfg.fromName, fromEmail: process.env.OUTREACH_FROM || undefined, replyTo: process.env.OUTREACH_REPLY_TO || undefined,
+        headers: { "List-Unsubscribe": `<${m.unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }, tags: ["outreach"] });
+      await q(`update outreach set status = $2, last_at = now() where id = $1`, [c.id, ok ? (c.step === 1 ? "sent1" : "sent2") : "error"]);
+      if (ok) n++;
+    }
+    cfg.sentToday += n; await saveCfg(cfg);
+    return n;
+  } finally { busy = false; }
+}
+
+export async function outreachList() {
+  const rows = await q(`select id, email, first, salon, city, lang, status, last_at, opened_at, clicked_at, created_at from outreach order by id desc limit 1000`);
+  const by = (s) => rows.filter((r) => s.includes(r.status)).length;
+  return { cfg: await getCfg(), mail: mailConfigured(), rows,
+    stats: { total: rows.length, queued: by(["queued"]), sent: rows.filter((r) => r.last_at).length,
+      opened: rows.filter((r) => r.opened_at).length, clicked: rows.filter((r) => r.clicked_at).length, replied: by(["replied"]), joined: by(["joined"]), unsub: by(["unsub"]), error: by(["error"]) } };
+}
+export const markContact = (id, status) => ["queued", "replied", "joined", "unsub", "stop"].includes(status) ? q(`update outreach set status = $2 where id = $1`, [+id, status]) : null;
+export const deleteContact = (id) => q(`delete from outreach where id = $1`, [+id]);
+export const trackOpen = (token) => q(`update outreach set opened_at = coalesce(opened_at, now()) where token = $1`, [token]);
+export const trackClick = (token) => q(`update outreach set clicked_at = coalesce(clicked_at, now()), opened_at = coalesce(opened_at, now()) where token = $1 returning lang`, [token]);
+export const unsubscribe = (token) => q(`update outreach set status = 'unsub' where token = $1 returning lang`, [token]);
+export const markJoined = (email) => q(`update outreach set status = 'joined' where email = $1`, [String(email).toLowerCase()]);
