@@ -167,6 +167,12 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
     if (c.msgs.length > 200) c.msgs = c.msgs.slice(-200);
   });
   const locale = row.locale, T = tx(locale), convo = doc.convos.find((x) => x.id === convoId);
+  // "STOP": no more next-visit reminders for this client (the day-before reminder of a booked visit still comes)
+  if (/^\s*(стоп|stop|не напоминать|ne plus rappeler|nicht mehr erinnern)\s*[.!]?\s*$/i.test(text)) {
+    await updateDoc(businessId, (d) => { const c = d.convos.find((x) => x.id === convoId); c.noRebook = true; c.msgs.push({ from: "bot", text: T.rebook_off, ts: Date.now() }); });
+    await send(T.rebook_off);
+    return "rebook opt-out";
+  }
 
   // 2) the owner is handling it, the AI is paused, it is working hours and the owner answers then,
   //    or the free trial is over without a subscription (the AI pauses, the owner is told why once a week)

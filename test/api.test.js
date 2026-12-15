@@ -1002,4 +1002,7 @@ test("next-visit reminder: once per visit, only when due and the client has not 
   assert.deepEqual(dueRebooks(doc, today).map((x) => x.id), ["a"]);
   assert.deepEqual(dueRebooks(doc, today), [], "never twice");
   assert.ok(!doc.items.find((x) => x.id === "e").rebookSent, "not due yet");
+  doc.items.push({ id: "f", kind: "booking", status: "confirmed", service: "Mani", date: ago(21), chatId: 6, convo: "tg6" });
+  doc.convos = [{ id: "tg6", chatId: 6, noRebook: true }];
+  assert.deepEqual(dueRebooks(doc, today), [], "the client replied STOP");
 });

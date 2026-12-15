@@ -87,6 +87,7 @@ export function dueRebooks(doc, today) {
     it.rebookSent = true;
     if (due < addDaysIso(today, -3)) continue;
     if (doc.items.some((x) => x !== it && x.kind === "booking" && x.status !== "cancelled" && x.chatId === it.chatId && x.date > it.date)) continue;
+    if ((doc.convos || []).some((c) => c.noRebook && (c.id === it.convo || c.chatId === it.chatId))) continue; // the client replied STOP
     out.push(it);
   }
   return out;
@@ -202,7 +203,8 @@ ${slots}
 
 BOOKING
 - To book you need a service from the list, a free slot from the list and the client's first name.${needPhone ? " This chat is the only contact with the client, so also ask for a phone number and write it after the name in booking.name, e.g. \"Anna (+33 6 12 34 56 78)\"." : ""} Ask for what is missing, one question at a time. Propose at most 3 slots at once.
-${team.length ? `- Each free slot lists in [brackets] the masters free then. Check that the master does the service. Put the chosen master's name in booking.staff and name the master in your confirmation. If the client wants a specific master, offer only that master's slots.\n` : `- Leave booking.staff empty.\n`}- Set action "book" (with "booking") only when service + slot + name are known and the client agreed. Confirm in the reply and say a reminder will come the day before.${doc.guard?.deposit ? "\n- After confirming a booking, say that a link to pay a 20% deposit will follow." : ""}
+${team.length ? `- Each free slot lists in [brackets] the masters free then. Check that the master does the service. Put the chosen master's name in booking.staff and name the master in your confirmation. If the client wants a specific master, offer only that master's slots.\n` : `- Leave booking.staff empty.\n`}- Before booking, send ONE short recap and ask the client to confirm it: weekday + date, time, service (+ add-ons), total price${team.length ? ", master" : ""}. Example: "Wednesday 16 Dec at 10:00, manicure + nail art, 50 €. Shall I book it?" Set action "book" (with "booking") only in the reply to the client\'s clear yes to that recap, with exactly the recapped details. If anything changed since the recap, recap again. Then confirm in the reply and say a reminder will come the day before.
+- Add-ons: only add one the client explicitly accepted. If the client declines an add-on, never offer it again in this chat.${doc.guard?.deposit ? "\n- After confirming a booking, say that a link to pay a 20% deposit will follow." : ""}
 - To move a booking, set "book" with the new slot (the old one is released). To cancel, action "cancel".${depositOf(doc) ? `\n- A deposit of ${depositOf(doc).amt} ${depositOf(doc).cur} secures each booking. When you confirm a booking, mention it briefly; the payment link is added to your message automatically, never write a link yourself.` : ""}
 ${existing ? `THIS CLIENT ALREADY HAS: ${existing.service}, ${existing.date} ${existing.time}, name ${existing.client}.` : "This client has no booking yet."}
 Set "request" to null.`;
