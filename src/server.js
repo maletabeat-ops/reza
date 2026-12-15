@@ -13,7 +13,7 @@ import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
-import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS, itemDur } from "./logic.js";
+import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS, itemDur, dueRebooks } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
@@ -833,6 +833,16 @@ async function remindersOnce() {
         if (it.chatId) { it.reminded = true; todo.push(["TG", it.chatId, text, it.bizConn || null]); }
         else if (conv && conv.ch === "IG" && conv.igsid && Date.now() - (conv.lastClientTs || 0) < 23 * 3600e3) { it.reminded = true; todo.push(["IG", conv.igsid, text, r.id]); }
         else if (conv && conv.ch === "WA" && conv.waId && Date.now() - (conv.lastClientTs || 0) < 23 * 3600e3) { it.reminded = true; todo.push(["WA", conv.waId, text, r.id]); }
+      }
+      // "time for the next visit": once per visit, by Telegram, when the service has a return period and the client has not booked again
+      if (d.biz.rebook && now.min >= 11 * 60 && now.min < 19 * 60) {
+        for (const it of dueRebooks(d, now.date)) {
+          const sl = freeSlots(d, 7, { service: it.service }).slice(0, 2).map((x) => `${fmtDay(x.date, r.locale)} ${x.time}`).join(", ");
+          const text = tx(r.locale).rebook(it.client, it.service, d.biz.name, sl);
+          const conv = it.convo ? d.convos.find((c) => c.id === it.convo) : null;
+          if (conv) conv.msgs.push({ from: "bot", text, ts: Date.now() });
+          todo.push(["TG", it.chatId, text, it.bizConn || null]);
+        }
       }
     });
     for (const [kind, to, text, extra] of todo) {

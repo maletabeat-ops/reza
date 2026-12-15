@@ -987,3 +987,19 @@ test("a master's page offers times per service, so a long visit is only offered 
   assert.ok(short.includes("11:00") && short.includes("17:00") && short.includes("18:00"), short.join(","));
   assert.ok(!long.includes("11:00") && !long.includes("17:00") && long.includes("10:00") && long.includes("14:00"), long.join(","));
 });
+
+test("next-visit reminder: once per visit, only when due and the client has not booked again", async () => {
+  const { dueRebooks, addDaysIso } = await import("../src/logic.js");
+  const today = "2026-12-15", ago = (n) => addDaysIso(today, -n);
+  const doc = { biz: { services: [{ name: "Mani", every: 3 }, { name: "Cut" }] }, items: [
+    { id: "a", kind: "booking", status: "confirmed", service: "Mani", date: ago(21), chatId: 1 },
+    { id: "b", kind: "booking", status: "confirmed", service: "Mani", date: ago(22), chatId: 2 },
+    { id: "b2", kind: "booking", status: "new", service: "Mani", date: addDaysIso(today, 2), chatId: 2 },
+    { id: "c", kind: "booking", status: "confirmed", service: "Mani", date: ago(40), chatId: 3 },
+    { id: "d", kind: "booking", status: "confirmed", service: "Cut", date: ago(21), chatId: 4 },
+    { id: "e", kind: "booking", status: "confirmed", service: "Mani", date: ago(10), chatId: 5 },
+  ] };
+  assert.deepEqual(dueRebooks(doc, today).map((x) => x.id), ["a"]);
+  assert.deepEqual(dueRebooks(doc, today), [], "never twice");
+  assert.ok(!doc.items.find((x) => x.id === "e").rebookSent, "not due yet");
+});

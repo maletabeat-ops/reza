@@ -74,6 +74,24 @@ export function freeSlots(doc, days = 7, opts = {}) {
 // The free slot (with the masters free then), or null
 export const slotFree = (doc, date, time, opts = {}) => freeSlots(doc, 14, opts).find((s) => s.date === date && s.time === time) || null;
 
+// "Time for the next visit": past Telegram visits whose service has a return period (weeks) that fell due in the last 3 days,
+// for clients who have not booked again. Each visit is looked at once (rebookSent), even when no message is sent.
+export function dueRebooks(doc, today) {
+  const out = [];
+  for (const it of doc.items) {
+    if (it.kind !== "booking" || it.example || it.status === "cancelled" || it.rebookSent || !it.chatId || it.date >= today) continue;
+    const sv = (doc.biz.services || []).find((x) => x.name === it.service), weeks = Math.round(+(sv && sv.every) || 0);
+    if (!weeks) continue;
+    const due = addDaysIso(it.date, weeks * 7);
+    if (due > today) continue;
+    it.rebookSent = true;
+    if (due < addDaysIso(today, -3)) continue;
+    if (doc.items.some((x) => x !== it && x.kind === "booking" && x.status !== "cancelled" && x.chatId === it.chatId && x.date > it.date)) continue;
+    out.push(it);
+  }
+  return out;
+}
+
 // Subscription plans: by the size of the team
 export const PLANS = [
   { id: "solo", max: 1, eur: 19, rub: 1490 },
