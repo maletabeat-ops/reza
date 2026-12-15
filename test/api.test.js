@@ -953,3 +953,23 @@ test("closed days and closed hours are never offered", async () => {
   assert.ok(!t1.includes("13:00") && !t1.includes("14:00") && t1.includes("12:00") && t1.includes("15:00"), t1.join(","));
   assert.ok(!all.some((x) => x.date === day(2) || x.date === day(3)));
 });
+
+test("add-ons lengthen the visit and the buffer keeps a pause after it", async () => {
+  const { freeSlots, applyDecision, buildSystem } = await import("../src/logic.js");
+  const hours = Object.fromEntries([0,1,2,3,4,5,6].map((d) => [d, ["09:00", "19:00"]]));
+  const day = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const doc = { biz: { tz: "UTC", hours, mode: "booking", name: "B", services: [{ name: "Mani", price: 30, duration: 60 }, { name: "Art", price: 10, duration: 30, addon: true }] },
+    team: { kind: "solo", staff: [] }, items: [], alerts: [], activity: [] };
+  assert.match(buildSystem(doc, { locale: "en" }), /ADD-ONS[\s\S]*- Art: \+10/);
+  const r = applyDecision(doc, { id: "c1", name: "Ann" }, { action: "book", reply: "ok", booking: { name: "Ann", service: "Mani", extras: ["art"], date: day, time: "10:00", staff: "" } }, { locale: "en" });
+  const it = doc.items[0];
+  assert.ok(it && it.price === 40 && it.extras[0] === "Art", JSON.stringify(it) + r.reply);
+  let times = freeSlots(doc, 3).filter((x) => x.date === day).map((x) => x.time);
+  assert.ok(!times.includes("11:00") && times.includes("12:00"), times.join(",")); // 10:00–11:30
+  doc.biz.buffer = 30;
+  times = freeSlots(doc, 3).filter((x) => x.date === day).map((x) => x.time);
+  assert.ok(times.includes("12:00") && !times.includes("09:00"), times.join(",")); // 09:00–10:00 + 30 min pause hits 10:00
+  doc.biz.buffer = 45;
+  times = freeSlots(doc, 3).filter((x) => x.date === day).map((x) => x.time);
+  assert.ok(!times.includes("12:00") && times.includes("13:00"), times.join(","));
+});

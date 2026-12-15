@@ -481,7 +481,7 @@ button.is-soon{cursor:default}
 .svc-tbl input[type=number]{min-width:72px}
 .svc-tbl td{padding:4px 8px}
 #sec-svc,#sec-hours,#sec-imp{scroll-margin-top:76px}
-@media (max-width:820px){.svc-tbl{table-layout:fixed;width:100%}.svc-tbl td,.svc-tbl th{padding:4px 2px}.svc-tbl th:nth-child(2),.svc-tbl th:nth-child(3){width:62px}.svc-tbl th:nth-child(4){width:30px}.svc-tbl input[type=number]{min-width:0;padding:7px 4px}.svc-tbl td.nm{width:auto}.svc-tbl td.nm input{text-overflow:ellipsis}}
+@media (max-width:820px){.svc-tbl{table-layout:fixed;width:100%}.svc-tbl td,.svc-tbl th{padding:4px 2px}.svc-tbl th:nth-child(2),.svc-tbl th:nth-child(3){width:62px}.svc-tbl th:nth-child(4){width:58px}.svc-tbl th:nth-child(5){width:30px}.ao-chip{padding:5px 7px;font-size:11.5px}.svc-tbl input[type=number]{min-width:0;padding:7px 4px}.svc-tbl td.nm{width:auto}.svc-tbl td.nm input{text-overflow:ellipsis}}
 .svc-tbl th{padding:8px}
 .hrow{display:grid;grid-template-columns:140px 1fr;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
 .hrow:first-child{border-top:0}
@@ -1049,6 +1049,7 @@ h3{font-weight:750}
 .lang-sel.dark select option{color:#111}
 @media (max-width:820px){.lang-sel{height:32px;padding:0 8px;gap:4px;font-size:12px;flex:none}}
 .real-shots .rs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:26px;max-width:860px}
+.ao-chip{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:5px 10px;font:inherit;font-size:12.5px;font-weight:700;color:var(--text-2);cursor:pointer;white-space:nowrap}.ao-chip[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 .how3 .hw-row{list-style:none;margin:26px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;counter-reset:none}
 .hw{position:relative;display:grid;gap:8px;padding:22px 20px 20px;align-content:start}.hw b{font-size:17px}.hw>span:last-child{color:var(--text-2);font-size:14.5px;line-height:1.5}
 .hw-n{position:absolute;top:16px;right:18px;font-weight:800;font-size:13px;color:var(--text-3,var(--text-2));opacity:.7}
@@ -1274,7 +1275,7 @@ ru:{
  mode_t:"Режим работы",mode_auto:"Автоответ",mode_auto_p:"ИИ сам отвечает клиентам и записывает их.",mode_sug:"Подсказка",mode_sug_p:"ИИ готовит черновик, вы отправляете одной кнопкой.",
  guard_t:"Защита личных сообщений",g_contacts:"Молчать с контактами из телефонной книги",g_contacts_p:"Друзья и семья никогда не получат ответ от ИИ.",g_off:"Молчать на сообщения не о работе",g_off_p:"ИИ промолчит и пришлёт вам уведомление.",g_pause:"Пауза, когда я отвечаю сам",g_pause_p:"Если вы написали в чат, ИИ в нём больше не вмешивается.",g_hours:"Отвечать только вне рабочих часов",g_hours_p:"Днём отвечаете вы, вечером и ночью — ИИ.",
  tone_t:"Тон общения",tone_warm:"Тёплый",tone_pro:"Деловой",tone_short:"Коротко",
- svc_t:"Услуги и цены",svc_n:"Услуга",svc_p:"Цена",svc_d:"Мин",svc_add:"Добавить услугу",new_svc:"Новая услуга",
+ svc_t:"Услуги и цены",svc_n:"Услуга",svc_p:"Цена",svc_d:"Мин",svc_ao:"Доп.",svc_ao_h:"Доп. услуга: только вместе с основной",svc_ao_p:"Отметьте «Доп.» у услуг, которые делают только вместе с основной (дизайн, снятие, маска). Réza предложит их при записи, время и цена сложатся.",buf_t:"Перерыв между клиентами",buf_0:"Без перерыва",svc_add:"Добавить услугу",new_svc:"Новая услуга",
  hours_t:"Часы работы",closed:"выходной",
  know_t:"Что знает ИИ",biz_name:"Название",biz_addr:"Адрес или зона работы",biz_policy:"Правила и ответы на частые вопросы",
  imp_eg:"Маникюр с покрытием — 35€, 60 мин\nНаращивание — 55€, 2 ч\nКоррекция — 45€",imp_t:"Заполнить прайс с ИИ",imp_p:"Вставьте прайс в любом виде или загрузите фото, и ИИ разберёт услуги, цены и время.",imp_l:"Прайс",imp_ph:"Или фото прайса",imp_b:"Разобрать с ИИ",imp_wait:"ИИ читает прайс…",imp_apply:"Заменить мои услуги",imp_none:"Добавьте текст или фото.",imp_fail:"ИИ не смог разобрать прайс. Попробуйте проще.",imp_off:"ИИ недоступен в этом просмотре.",imp_done:"Услуги обновлены",
@@ -1355,7 +1356,7 @@ fr:{
  mode_t:"Mode de travail",mode_auto:"Automatique",mode_auto_p:"L'IA répond et réserve seule.",mode_sug:"Suggestion",mode_sug_p:"L'IA prépare un brouillon, vous l'envoyez en un clic.",
  guard_t:"Protection des messages perso",g_contacts:"Se taire avec les contacts du répertoire",g_contacts_p:"Amis et famille ne reçoivent jamais de réponse de l'IA.",g_off:"Se taire si ce n'est pas du travail",g_off_p:"L'IA se tait et vous envoie une notification.",g_pause:"Pause quand je réponds moi-même",g_pause_p:"Si vous écrivez dans un chat, l'IA n'y intervient plus.",g_hours:"Répondre seulement hors horaires",g_hours_p:"La journée c'est vous, le soir et la nuit c'est l'IA.",
  tone_t:"Ton",tone_warm:"Chaleureux",tone_pro:"Professionnel",tone_short:"Concis",
- svc_t:"Prestations et prix",svc_n:"Prestation",svc_p:"Prix",svc_d:"Min",svc_add:"Ajouter",new_svc:"Nouvelle prestation",
+ svc_t:"Prestations et prix",svc_n:"Prestation",svc_p:"Prix",svc_d:"Min",svc_ao:"Option",svc_ao_h:"Option : seulement avec une prestation principale",svc_ao_p:"Cochez « Option » pour ce qui se fait seulement avec une prestation (nail art, dépose, masque). Réza le proposera à la réservation ; durée et prix s'additionnent.",buf_t:"Pause entre deux clientes",buf_0:"Sans pause",svc_add:"Ajouter",new_svc:"Nouvelle prestation",
  hours_t:"Horaires",closed:"fermé",
  know_t:"Ce que l'IA sait",biz_name:"Nom",biz_addr:"Adresse ou zone",biz_policy:"Règles et réponses aux questions fréquentes",
  imp_eg:"Manucure semi-permanent — 35€, 1 h\nPose gel — 55€, 2 h\nRemplissage — 45€",imp_t:"Remplir le tarif avec l'IA",imp_p:"Collez votre tarif ou ajoutez une photo : l'IA trouve prestations, prix et durées.",imp_l:"Tarif",imp_ph:"Ou une photo du tarif",imp_b:"Analyser avec l'IA",imp_wait:"L'IA lit votre tarif…",imp_apply:"Remplacer mes prestations",imp_none:"Ajoutez un texte ou une photo.",imp_fail:"L'IA n'a pas compris ce tarif. Essayez plus simplement.",imp_off:"L'IA n'est pas disponible ici.",imp_done:"Prestations mises à jour",
@@ -1436,7 +1437,7 @@ de:{
  mode_t:"Arbeitsmodus",mode_auto:"Automatisch",mode_auto_p:"Die KI antwortet und bucht selbst.",mode_sug:"Vorschlag",mode_sug_p:"Die KI schreibt einen Entwurf, Sie senden mit einem Klick.",
  guard_t:"Schutz privater Nachrichten",g_contacts:"Bei Kontakten aus dem Telefonbuch schweigen",g_contacts_p:"Freunde und Familie bekommen nie eine KI-Antwort.",g_off:"Bei Nachrichten ohne Arbeitsbezug schweigen",g_off_p:"Die KI schweigt und benachrichtigt Sie.",g_pause:"Pause, wenn ich selbst antworte",g_pause_p:"Schreiben Sie in einen Chat, greift die KI dort nicht mehr ein.",g_hours:"Nur außerhalb der Öffnungszeiten antworten",g_hours_p:"Tagsüber Sie, abends und nachts die KI.",
  tone_t:"Tonfall",tone_warm:"Herzlich",tone_pro:"Sachlich",tone_short:"Knapp",
- svc_t:"Leistungen und Preise",svc_n:"Leistung",svc_p:"Preis",svc_d:"Min",svc_add:"Hinzufügen",new_svc:"Neue Leistung",
+ svc_t:"Leistungen und Preise",svc_n:"Leistung",svc_p:"Preis",svc_d:"Min",svc_ao:"Extra",svc_ao_h:"Extra: nur zusammen mit einer Hauptleistung",svc_ao_p:"Markieren Sie „Extra“ bei Leistungen, die es nur zusammen mit einer Hauptleistung gibt (Nail-Art, Ablösen, Maske). Réza bietet sie bei der Buchung an; Dauer und Preis werden addiert.",buf_t:"Pause zwischen Kunden",buf_0:"Keine Pause",svc_add:"Hinzufügen",new_svc:"Neue Leistung",
  hours_t:"Öffnungszeiten",closed:"geschlossen",
  know_t:"Was die KI weiß",biz_name:"Name",biz_addr:"Adresse oder Einsatzgebiet",biz_policy:"Regeln und Antworten auf häufige Fragen",
  imp_eg:"Maniküre mit Shellac — 35€, 60 Min\nGelnägel Neumodellage — 55€, 2 Std\nAuffüllen — 45€",imp_t:"Preisliste mit KI füllen",imp_p:"Fügen Sie Ihre Preisliste ein oder laden Sie ein Foto hoch: die KI erkennt Leistungen, Preise und Dauer.",imp_l:"Preisliste",imp_ph:"Oder Foto der Preisliste",imp_b:"Mit KI auslesen",imp_wait:"Die KI liest Ihre Preisliste…",imp_apply:"Meine Leistungen ersetzen",imp_none:"Text oder Foto hinzufügen.",imp_fail:"Die KI konnte die Liste nicht lesen. Versuchen Sie es einfacher.",imp_off:"Die KI ist hier nicht verfügbar.",imp_done:"Leistungen aktualisiert",
@@ -1517,7 +1518,7 @@ en:{
  mode_t:"Work mode",mode_auto:"Automatic",mode_auto_p:"The AI replies and books on its own.",mode_sug:"Suggestion",mode_sug_p:"The AI prepares a draft, you send it in one click.",
  guard_t:"Personal message protection",g_contacts:"Stay quiet with phone contacts",g_contacts_p:"Friends and family never get an AI reply.",g_off:"Stay quiet if it's not about work",g_off_p:"The AI stays quiet and sends you a notification.",g_pause:"Pause when I reply myself",g_pause_p:"If you write in a chat, the AI no longer steps in there.",g_hours:"Reply only outside opening hours",g_hours_p:"During the day it's you, evenings and nights it's the AI.",
  tone_t:"Tone",tone_warm:"Warm",tone_pro:"Professional",tone_short:"Concise",
- svc_t:"Services and prices",svc_n:"Service",svc_p:"Price",svc_d:"Min",svc_add:"Add",new_svc:"New service",
+ svc_t:"Services and prices",svc_n:"Service",svc_p:"Price",svc_d:"Min",svc_ao:"Add-on",svc_ao_h:"Add-on: only together with a main service",svc_ao_p:"Mark “Add-on” for extras done only with a main service (nail art, removal, mask). Réza offers them when booking; time and price add up.",buf_t:"Break between clients",buf_0:"No break",svc_add:"Add",new_svc:"New service",
  hours_t:"Opening hours",closed:"closed",
  know_t:"What the AI knows",biz_name:"Name",biz_addr:"Address or area",biz_policy:"Rules and answers to common questions",
  imp_eg:"Gel polish manicure — 35€, 60 min\nGel nail set — 55€, 2 h\nRefill — 45€",imp_t:"Fill the price list with AI",imp_p:"Paste your price list or add a photo: the AI finds services, prices and durations.",imp_l:"Price list",imp_ph:"Or a photo of the price list",imp_b:"Analyse with AI",imp_wait:"The AI is reading your price list…",imp_apply:"Replace my services",imp_none:"Add a text or a photo.",imp_fail:"The AI didn't understand this price list. Try something simpler.",imp_off:"The AI isn't available here.",imp_done:"Services updated",
@@ -1931,7 +1932,7 @@ const mm = (s) => { const [h,m] = String(s||"0:0").split(":").map(Number); retur
 const durC = (name) => { const sv = (S().biz.services||[]).find(x => x.name === name); return +(sv && sv.duration) || 60; };
 function clashC(date, time, dur, staff){ // an existing booking or a closed slot overlapping [time, time+dur)
   const a = mm(time), z = a + dur, st = S();
-  const b = st.items.find(i => i.kind==="booking" && i.status!=="cancelled" && !i.example && i.date===date && (!staff || !i.staff || i.staff===staff) && mm(i.time) < z && a < mm(i.time) + durC(i.service));
+  const b = st.items.find(i => i.kind==="booking" && i.status!=="cancelled" && !i.example && i.date===date && (!staff || !i.staff || i.staff===staff) && mm(i.time) < z + (+st.biz.buffer||0) && a < mm(i.time) + durC(i.service) + (i.extras||[]).reduce((n,x) => n + durC(x), 0) + (+st.biz.buffer||0));
   if(b) return `${b.time} · ${b.client} (${b.service})`;
   const k = (st.blocks||[]).find(x => (x.t1 ? x.d1===date && mm(x.t1) < z && a < mm(x.t2) : x.d1 <= date && date <= x.d2));
   return k ? t("blk_closed") + (k.t1 ? ` ${k.t1}–${k.t2}` : "") : "";
@@ -1969,7 +1970,7 @@ function blkHTML(){
     </div>
     <div class="mb-foot"><button type="button" class="btn" data-act="closeModal">${t("cv_no")}</button><button class="btn btn-primary" type="submit">${ic("check","sm")}${t("blk_save")}</button></div></form>`;
 }
-queueMicrotask(() => Object.assign(ACT, { // ACT is declared further down
+queueMicrotask(() => Object.assign(ACT, {svcAo(el){ const sv = S().biz.services[+el.dataset.i]; if(!sv) return; if(sv.addon) delete sv.addon; else sv.addon = true; save(); render(); toast(t("saved"),"check"); },  // ACT is declared further down
   mbOpen(){ ui.mb = {date: ui.day}; ui.modal = "mb"; render(); },
   blkOpen(){ ui.blk = {kind:"hours"}; ui.modal = "blk"; render(); },
   blkKind(el){ ui.blk = {kind: el.dataset.k}; render(); },
@@ -2387,7 +2388,7 @@ function pageRequests(){
       ${staffF.length ? `<div class="seg" style="flex-wrap:wrap;justify-self:start">${[["",t("bk_all")], ...staffF.map(x => [x.id, x.name])].map(([id,n]) => `<button data-act="staffF" data-s="${esc(id)}" aria-pressed="${(ui.staffF||"")===id}">${esc(n)}</button>`).join("")}</div>` : ""}
       <div class="card">
         <div class="card-pad" style="padding-bottom:0"><div class="card-h"><h3>${(s => s.charAt(0).toUpperCase() + s.slice(1))(fmtDay(ui.day))}</h3><span class="pill line">${list.length}</span></div></div>
-        ${list.length ? list.map(b => `<div class="slot ${b.status==="new"&&!b.example?"live":""}"><span class="tm">${b.time}</span><div>${`<strong>${esc(b.client)}</strong><span>${esc(b.service)}${b.staffName?` · <b>${esc(b.staffName)}</b>`:""} · ${money(b.price||0)} · ${b.source==="manual"?t("mb_src"):esc(CH_NAME[b.source]||b.source)+(b.example?"":" · "+t("from_chat"))}</span>`}</div>
+        ${list.length ? list.map(b => `<div class="slot ${b.status==="new"&&!b.example?"live":""}"><span class="tm">${b.time}</span><div>${`<strong>${esc(b.client)}</strong><span>${esc(b.service)}${(b.extras||[]).map(x => " + "+esc(x)).join("")}${b.staffName?` · <b>${esc(b.staffName)}</b>`:""} · ${money(b.price||0)} · ${b.source==="manual"?t("mb_src"):esc(CH_NAME[b.source]||b.source)+(b.example?"":" · "+t("from_chat"))}</span>`}</div>
           <div class="acts">${itemPill(b)}${b.deposit&&!b.depPaid&&!b.example?`<button class="btn btn-sm" data-act="depPaid" data-id="${b.id}">${ic("check","sm")}${t("dep_mark")}</button>`:""}${b.status!=="confirmed"?`<button class="btn btn-sm" data-act="confirmBk" data-id="${b.id}">${ic("check","sm")}${t("confirm")}</button>`:""}<button class="btn btn-sm btn-ghost" data-act="cancelBk" data-id="${b.id}">${ic("x","sm")}${t("cancel")}</button></div></div>`).join("")
         : `<div class="card-pad"><p class="muted">${dayBlockedC(ui.day) ? t("blk_day_closed") : t("day_empty")}</p></div>`}
       </div>${blocksHTML()}</div>`;
@@ -2424,13 +2425,15 @@ function pageAI(){
     <div class="two">
       <div class="stack">
         <section class="card card-pad" id="sec-svc"><div class="card-h"><h3>${t("svc_t")}</h3><button class="btn btn-sm" data-act="addSvc">${ic("plus","sm")}${t("svc_add")}</button></div>
-          <div class="tbl-wrap"><table class="tbl svc-tbl"><thead><tr><th>${t("svc_n")}</th><th>${t("svc_p")}, ${esc((S().biz && S().biz.cur) || t("cur"))}</th><th>${t("svc_d")}</th><th></th></tr></thead><tbody>
-          ${b.services.map((s,i) => `<tr><td class="nm"><input id="svc-${i}-name" data-act="svc" data-i="${i}" data-k="name" value="${esc(s.name)}"></td><td><input id="svc-${i}-price" type="number" min="0" data-act="svc" data-i="${i}" data-k="price" value="${s.price}" class="num"></td><td><input id="svc-${i}-dur" type="number" min="0" data-act="svc" data-i="${i}" data-k="duration" value="${s.duration}" class="num"></td><td><button class="icon-btn" data-act="delSvc" data-i="${i}" aria-label="delete">${ic("x","sm")}</button></td></tr>`).join("")}
+          <div class="tbl-wrap"><table class="tbl svc-tbl"><thead><tr><th>${t("svc_n")}</th><th>${t("svc_p")}, ${esc((S().biz && S().biz.cur) || t("cur"))}</th><th>${t("svc_d")}</th><th title="${esc(t("svc_ao_h"))}">${t("svc_ao")}</th><th></th></tr></thead><tbody>
+          ${b.services.map((s,i) => `<tr><td class="nm"><input id="svc-${i}-name" data-act="svc" data-i="${i}" data-k="name" value="${esc(s.name)}"></td><td><input id="svc-${i}-price" type="number" min="0" data-act="svc" data-i="${i}" data-k="price" value="${s.price}" class="num"></td><td><input id="svc-${i}-dur" type="number" min="0" data-act="svc" data-i="${i}" data-k="duration" value="${s.duration}" class="num"></td><td><button type="button" class="ao-chip" data-act="svcAo" data-i="${i}" aria-pressed="${!!s.addon}" title="${esc(t("svc_ao_h"))}">${s.addon?ic("check","sm"):""}${t("svc_ao")}</button></td><td><button class="icon-btn" data-act="delSvc" data-i="${i}" aria-label="delete">${ic("x","sm")}</button></td></tr>`).join("")}
           </tbody></table></div>
+          <p class="muted" style="font-size:12.5px;margin-top:10px">${t("svc_ao_p")}</p>
         </section>
         <section class="card card-pad" id="sec-hours"><div class="card-h"><h3>${t("hours_t")}</h3></div>
           ${[1,2,3,4,5,6,0].map(d => { const h = b.hours[d]; return `<div class="hrow"><label><span class="switch"><input type="checkbox" data-act="hday" data-d="${d}" ${h?"checked":""} aria-label="${esc(wd(d))}"><i></i></span>${esc(wd(d))}</label>
             <div class="times">${h ? `${timeSel(h[0], `data-act="hset" data-d="${d}" data-w="0" id="hf-${d}" aria-label="${esc(wd(d))}"`)}<span class="muted">–</span>${timeSel(h[1], `data-act="hset" data-d="${d}" data-w="1" id="ht-${d}" aria-label="${esc(wd(d))}"`)}` : `<span class="muted">${t("closed")}</span>`}</div></div>`; }).join("")}
+        <div class="hrow" style="margin-top:8px;border-top:1px solid var(--line);padding-top:12px"><label for="bufSel" style="text-transform:none">${t("buf_t")}</label><div class="times"><select id="bufSel" class="tsel" data-act="buf">${[0,5,10,15,20,30,45,60].map(n => `<option value="${n}" ${(+b.buffer||0)===n?"selected":""}>${n?t("min")(n):t("buf_0")}</option>`).join("")}</select></div></div>
         </section>
       </div>
       <div class="stack">
@@ -2465,6 +2468,7 @@ document.addEventListener("change", e => {
   const el = e.target, a = el.dataset.act, st = S(); if(!a) return;
   if(a==="guard"){ st.guard[el.dataset.k] = el.checked; save(); toast(t("saved"),"check"); }
   if(a==="svc"){ const s = st.biz.services[+el.dataset.i]; const k = el.dataset.k; s[k] = k==="name" ? (el.value.trim()||s.name) : Math.max(0, +el.value||0); save(); toast(t("saved"),"check"); }
+  if(a==="buf"){ st.biz.buffer = +el.value || 0; save(); toast(t("saved"),"check"); }
   if(a==="hday"){ st.biz.hours[el.dataset.d] = el.checked ? ["09:00","18:00"] : null; save(); render(); }
   if(a==="hset"){ const h = st.biz.hours[el.dataset.d]; if(h && el.value){ h[+el.dataset.w] = el.value; save(); toast(t("saved"),"check"); } }
   if(a==="biz" && el.dataset.k === "wa"){ // optional: may be cleared; digits with an international prefix
@@ -2910,7 +2914,7 @@ function renderMasterPage(id){
           <div class="in"><h1>${esc(m.name)}</h1><span class="muted">${esc(CAT[lang].spec[m.v])} · ${esc(m.address)}</span>
           <div style="display:flex;flex-wrap:wrap;gap:8px">${m.bot && m.slug ? `<a class="btn btn-sm" style="justify-self:start" href="https://t.me/${esc(m.bot)}?start=${esc(m.slug)}" target="_blank" rel="noopener">${ic("send","sm")}${t("c_tg")}</a>` : ""}${m.wa ? `<a class="btn btn-sm" href="https://wa.me/${esc(m.wa.replace(/\D/g,""))}?text=${encodeURIComponent(t("wa_pre").replace("{biz}", m.name))}" target="_blank" rel="noopener">${ic("wa","sm")}${t("wa_btn")}</a>` : ""}</div><div class="m-meta">${m.rating ? `<span class="stars">★ ${m.rating}</span><span>${t("c_reviews")(m.reviews)}</span><span>· ${t("c_years")(m.years)}</span>` : `<span class="pill ai">${t("c_new_badge")}</span>`}${m.own?`<span class="pill ok">${ic("check","sm")}${t("c_verified")}</span>`:""}</div></div></section>
         <section class="card card-pad"><div class="card-h"><h3>${t("c_svc_t")}</h3></div>
-          <div class="svc-pick">${m.services.map((s,i) => `<button data-act="mSvc" data-i="${i}" aria-pressed="${mp.svc===i}"><span class="rd"></span><span><b>${esc(s.name)}</b>${s.duration?`<br><small class="muted">${t("min")(s.duration)}</small>`:""}</span><b class="num">${s.price?money(s.price):"—"}</b></button>`).join("")}</div></section>
+          <div class="svc-pick">${m.services.map((s,i) => s.addon ? "" : `<button data-act="mSvc" data-i="${i}" aria-pressed="${mp.svc===i}"><span class="rd"></span><span><b>${esc(s.name)}</b>${s.duration?`<br><small class="muted">${t("min")(s.duration)}</small>`:""}</span><b class="num">${s.price?money(s.price):"—"}</b></button>`).join("")}</div></section>
         ${m.real ? "" : `<section class="card card-pad"><div class="card-h"><h3>${t("c_rev_t")}</h3><span class="stars">★ ${m.rating}</span></div>
           ${revs.map(([n,x]) => `<div class="review"><div style="display:flex;gap:10px;align-items:center">${avatar(n,"sm")}<b>${esc(n)}</b><span class="stars" style="margin-left:auto">★★★★★</span></div><p>${esc(x)}</p></div>`).join("")}</section>`}
         <section class="card card-pad"><div class="card-h"><h3>${t("c_about_t")}</h3></div><p style="margin-bottom:10px">${esc(m.address)}</p>

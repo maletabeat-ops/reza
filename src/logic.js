@@ -34,7 +34,11 @@ const worksOn = (s, dow) => !(s.off || []).includes(dow);
 // Service length in minutes (60 when unknown). A booking occupies [start, start + length).
 const DEF_DUR = 60;
 export const durOf = (doc, name) => { const s = (doc.biz.services || []).find((x) => x.name === name); return Math.max(15, Math.min(600, Math.round(+(s && s.duration) || DEF_DUR))); };
-const minDur = (doc) => (doc.biz.services || []).length ? Math.min(...doc.biz.services.map((x) => durOf(doc, x.name))) : DEF_DUR; // a generic free slot fits at least the shortest service
+const mains = (doc) => (doc.biz.services || []).filter((x) => !x.addon);
+const minDur = (doc) => mains(doc).length ? Math.min(...mains(doc).map((x) => durOf(doc, x.name))) : DEF_DUR;
+// a visit lasts its service plus any add-ons (nail art, a mask…); the owner's buffer keeps a pause after each visit
+export const itemDur = (doc, b) => durOf(doc, b.service) + (b.extras || []).reduce((n, x) => n + durOf(doc, x), 0);
+const bufOf = (doc) => Math.max(0, Math.min(60, Math.round(+doc.biz.buffer || 0))); // a generic free slot fits at least the shortest service
 // closed by the owner: a whole day (vacation, day off) or part of a day
 const dayBlocked = (doc, date) => (doc.blocks || []).some((x) => !x.t1 && x.d1 <= date && date <= x.d2);
 const timeBlocked = (doc, date, a, z) => (doc.blocks || []).some((x) => x.t1 && x.d1 === date && toMin(x.t1) < z && a < toMin(x.t2));
@@ -42,7 +46,7 @@ const busy = (doc, date, time, staffId, dur = DEF_DUR) => {
   const a = toMin(time), z = a + dur;
   if (timeBlocked(doc, date, a, z)) return true;
   return doc.items.some((b) => b.kind === "booking" && b.status !== "cancelled" && b.date === date && (!staffId || !b.staff || b.staff === staffId)
-    && toMin(b.time) < z && a < toMin(b.time) + durOf(doc, b.service)); // the two visits overlap
+    && toMin(b.time) < z + bufOf(doc) && a < toMin(b.time) + itemDur(doc, b) + bufOf(doc)); // the two visits overlap
 };
 export const findStaff = (doc, name) => {
   const n = String(name || "").trim().toLowerCase(); if (!n) return null;
@@ -56,7 +60,7 @@ export function freeSlots(doc, days = 7, opts = {}) {
   for (let i = 0; i < days; i++) {
     const date = addDaysIso(now.date, i), dow = dowOf(date), h = (doc.biz.hours || {})[dow];
     if (!h || dayBlocked(doc, date)) continue;
-    const dur = opts.service ? durOf(doc, opts.service) : minDur(doc); // the whole visit must fit before closing and not overlap another one
+    const dur = (opts.service ? durOf(doc, opts.service) : minDur(doc)) + (opts.extras || []).reduce((n, x) => n + durOf(doc, x), 0); // the whole visit must fit before closing and not overlap another one
     for (let m = toMin(h[0]); m + dur <= toMin(h[1]); m += 60) {
       const time = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
       if (i === 0 && m <= now.min + 60) continue;
@@ -107,8 +111,8 @@ export const DECISION_SCHEMA = {
     note: { type: "string" },
     booking: {
       anyOf: [{ type: "null" }, {
-        type: "object", additionalProperties: false, required: ["name", "service", "date", "time", "staff"],
-        properties: { name: { type: "string" }, service: { type: "string" }, date: { type: "string" }, time: { type: "string" }, staff: { type: "string" } },
+        type: "object", additionalProperties: false, required: ["name", "service", "extras", "date", "time", "staff"],
+        properties: { name: { type: "string" }, service: { type: "string" }, extras: { type: "array", items: { type: "string" } }, date: { type: "string" }, time: { type: "string" }, staff: { type: "string" } },
       }],
     },
     request: {
@@ -140,7 +144,10 @@ export function buildSystem(doc, { locale, channel = "Telegram", existing = null
   const b = doc.biz, isBooking = b.mode === "booking", now = localNow(b.tz || "Europe/Moscow");
   const tone = { warm: "warm and friendly", pro: "polite and businesslike", short: "very short and to the point" }[doc.tone || "warm"];
   const hours = [1, 2, 3, 4, 5, 6, 0].map((d) => `${WD[d]}: ${b.hours[d] ? b.hours[d].join("–") : "closed"}`).join("; ");
-  const services = b.services.map((s) => `- ${s.name}: ${s.price} ${b.cur || "€"}${s.duration ? `, ${s.duration} min` : ""}`).join("\n");
+  const line = (s, plus) => `- ${s.name}: ${plus}${s.price} ${b.cur || "€"}${s.duration ? `, ${plus}${s.duration} min` : ""}`;
+  const addons = b.services.filter((s) => s.addon);
+  const services = b.services.filter((s) => !s.addon).map((s) => line(s, "")).join("\n")
+    + (addons.length ? `\nADD-ONS (only together with a main service, never alone; when the client has chosen a service you may mention one fitting add-on once, without pushing; put the add-ons the client wants in booking.extras):\n${addons.map((s) => line(s, "+")).join("\n")}` : "");
   let p = `You are the AI receptionist of "${b.name}" (${b.kind}) in ${b.city}. Owner/contact person: ${b.owner}. Address or area: ${b.address}.
 You answer people who write to the business on ${channel}. Today is ${now.date} (${WD[now.dow]}), current local time ${now.hm}.
 
@@ -206,20 +213,22 @@ export function applyDecision(doc, convo, res, { locale, source = "TG", chatId =
   if (res.action === "book" && res.booking) {
     const bk = res.booking, wanted = String(bk.service || "").toLowerCase();
     const wantStaff = findStaff(doc, bk.staff);
-    const svc = doc.biz.services.find((s) => s.name.toLowerCase() === wanted) || doc.biz.services.find((s) => wanted && s.name.toLowerCase().includes(wanted.slice(0, 6)))
-      || (wantStaff?.services?.length ? doc.biz.services.find((s) => wantStaff.services.includes(s.name)) : null) || doc.biz.services[0];
+    const main = mains(doc).length ? mains(doc) : doc.biz.services;
+    const svc = main.find((s) => s.name.toLowerCase() === wanted) || main.find((s) => wanted && s.name.toLowerCase().includes(wanted.slice(0, 6)))
+      || (wantStaff?.services?.length ? main.find((s) => wantStaff.services.includes(s.name)) : null) || main[0];
+    const extras = [...new Set((Array.isArray(bk.extras) ? bk.extras : []).map((x) => doc.biz.services.find((s) => s.addon && s.name.toLowerCase() === String(x).toLowerCase().trim())).filter(Boolean))].slice(0, 5);
     const date = String(bk.date || ""), time = String(bk.time || "").padStart(5, "0");
     const sameAsBefore = existing && existing.date === date && existing.time === time && (!wantStaff || existing.staff === wantStaff.id);
     if (!sameAsBefore) {
       // a moved booking must not block its own new slot
       const prev = existing ? existing.status : null; if (existing) existing.status = "cancelled";
-      const opts = { service: svc.name, staff: wantStaff?.id };
+      const opts = { service: svc.name, staff: wantStaff?.id, extras: extras.map((x) => x.name) };
       const slot = slotFree(doc, date, time, opts);
       if (slot) {
         const name = String(bk.name || convo.name).slice(0, 60);
         const staff = slot.staff ? activeStaff(doc).find((s) => s.id === slot.staff[0]) : null;
-        const label = staff ? `${svc.name} · ${staff.name}` : svc.name;
-        doc.items.push({ id: uid(), kind: "booking", client: name, service: svc.name, price: svc.price, date, time, ...(staff ? { staff: staff.id, staffName: staff.name } : {}), source, status: "new", example: false, convo: convo.id, chatId, bizConn, ...(convo.phone ? { phone: convo.phone } : {}), ...(depositOf(doc) ? { deposit: true, depAmt: depositOf(doc).amt } : {}), createdAt: now });
+        const label = (staff ? `${svc.name} · ${staff.name}` : svc.name) + extras.map((x) => ` + ${x.name}`).join("");
+        doc.items.push({ id: uid(), kind: "booking", client: name, service: svc.name, price: (+svc.price || 0) + extras.reduce((n, x) => n + (+x.price || 0), 0), ...(extras.length ? { extras: extras.map((x) => x.name) } : {}), date, time, ...(staff ? { staff: staff.id, staffName: staff.name } : {}), source, status: "new", example: false, convo: convo.id, chatId, bizConn, ...(convo.phone ? { phone: convo.phone } : {}), ...(depositOf(doc) ? { deposit: true, depAmt: depositOf(doc).amt } : {}), createdAt: now });
         if (depositOf(doc)) reply = (reply ? reply + "\n\n" : "") + T.dep(depositOf(doc).amt, depositOf(doc).cur, depositOf(doc).link);
         doc.alerts.push({ id: uid(), type: "book", name, x: `${fmtShort(date)} ${time}`, ts: now });
         doc.activity.push({ kind: "book", name, x: `${label}, ${fmtShort(date)} ${time}`, ts: now });

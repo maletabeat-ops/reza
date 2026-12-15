@@ -13,7 +13,7 @@ import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
-import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS } from "./logic.js";
+import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS, itemDur } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
@@ -386,7 +386,7 @@ app.post("/api/public/masters/:slug/book", async (c) => {
   const b = body.data, T = tx(row.locale);
   let note = null, itemId = null, dep = null;
   const res = await updateDoc(row.id, (d) => {
-    const svc = d.biz.services[b.svc]; if (!svc) throw Object.assign(new Error("svc"), { code: "invalid" });
+    const svc = d.biz.services[b.svc]; if (!svc || svc.addon) throw Object.assign(new Error("svc"), { code: "invalid" });
     const now = Date.now();
     if (row.sphere === "beauty") {
       const want = b.staff ? findStaff(d, b.staff) : null;
@@ -442,10 +442,10 @@ export function buildIcs(doc) {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Reza//Calendar//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", `X-WR-CALNAME:${icsText("Réza · " + (doc.biz.name || ""))}`, `X-WR-TIMEZONE:${tz}`, "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"];
   for (const i of doc.items || []) {
     if (i.kind !== "booking" || i.example || i.status === "cancelled" || !/^\d{4}-\d{2}-\d{2}$/.test(i.date || "") || !/^\d{2}:\d{2}$/.test(i.time || "")) continue;
-    const svc = (doc.biz.services || []).find((s) => s.name === i.service), min = Math.max(15, Math.min(600, +svc?.duration || 60));
+    const min = Math.min(720, itemDur(doc, i));
     const desc = [i.client, i.phone, i.staffName, i.price ? `${i.price} ${cur}` : "", i.deposit ? (i.depPaid ? "Deposit paid" : "Deposit pending") : ""].filter(Boolean).join(" · ");
     lines.push("BEGIN:VEVENT", `UID:${i.id}@reza`, `DTSTAMP:${stamp}`, `DTSTART;TZID=${tz}:${dt(i.date, i.time)}`, `DTEND;TZID=${tz}:${end(i.date, i.time, min)}`,
-      icsFold(`SUMMARY:${icsText(`${i.service} — ${i.client}`)}`), icsFold(`DESCRIPTION:${icsText(desc)}`), `STATUS:${i.status === "confirmed" ? "CONFIRMED" : "TENTATIVE"}`, "END:VEVENT");
+      icsFold(`SUMMARY:${icsText(`${[i.service, ...(i.extras || [])].join(" + ")} — ${i.client}`)}`), icsFold(`DESCRIPTION:${icsText(desc)}`), `STATUS:${i.status === "confirmed" ? "CONFIRMED" : "TENTATIVE"}`, "END:VEVENT");
   }
   lines.push("END:VCALENDAR");
   return lines.join("\r\n") + "\r\n";
