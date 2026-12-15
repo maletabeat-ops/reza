@@ -537,7 +537,7 @@ test("salon mode: team, plans, booking a chosen master, two masters at the same 
   assert.equal((await book("lea", 1)).status, 409, "both masters are now busy");
 
   // the AI books a named master through Telegram
-  const s2 = m.free.find((x) => x.staff.includes("mia") && !(x.date === s.date && x.time === s.time));
+  const s2 = m.free.find((x) => x.staff.includes("mia") && x.date !== s.date); // another day: the earlier visit may be longer than an hour
   await tgUpdate(4321, `/start ${slug}`);
   await tgUpdate(4321, `BOOK ${s2.date} ${s2.time} Olga WITH Mia`);
   let it;
