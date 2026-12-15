@@ -1050,6 +1050,18 @@ h3{font-weight:750}
 @media (max-width:820px){.lang-sel{height:32px;padding:0 8px;gap:4px;font-size:12px;flex:none}}
 .real-shots .rs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:26px;max-width:860px}
 .ao-chip{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--line);background:transparent;border-radius:999px;padding:5px 10px;font:inherit;font-size:12.5px;font-weight:700;color:var(--text-2);cursor:pointer;white-space:nowrap}.ao-chip[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.wk-nav{display:flex;align-items:center;gap:8px}.wk-nav b{font-size:15px;min-width:130px;text-align:center}
+.wk-card{overflow-x:auto;padding:0}.wk{min-width:640px}
+.wk-head{display:grid;grid-template-columns:48px repeat(7,1fr);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:2}
+.wk-head span{display:grid;justify-items:center;padding:10px 0 8px;gap:1px}.wk-head small{font-family:var(--mono);font-size:10px;text-transform:uppercase;color:var(--muted)}.wk-head b{font-size:16px}
+.wk-head span.today b{background:var(--accent);color:#fff;border-radius:999px;min-width:28px;text-align:center}
+.wk-body{display:grid;grid-template-columns:48px repeat(7,1fr);padding:8px 0 10px}
+.wk-times{position:relative}.wk-times span{position:absolute;right:6px;transform:translateY(-50%);font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.wk-col{position:relative;border-left:1px solid var(--line)}.wk-col>i{position:absolute;left:0;right:0;border-top:1px dashed var(--line);opacity:.7}
+.wk-col.today{background:color-mix(in srgb,var(--accent) 4%,transparent)}
+.wk-off{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,var(--surface-2) 0 6px,transparent 6px 12px);opacity:.9}.wk-off.blk{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,transparent) 0 6px,transparent 6px 12px)}
+.wk-ev{position:absolute;left:3px;right:3px;z-index:1;text-align:left;border:0;border-left:3px solid var(--ok,#2e9e6b);background:var(--surface);box-shadow:0 1px 4px rgba(18,13,16,.12);border-radius:8px;padding:3px 6px;overflow:hidden;font:inherit;cursor:pointer;display:grid;align-content:start;gap:1px}
+.wk-ev.new{border-left-color:var(--accent)}.wk-ev b{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wk-ev span{font-size:10.5px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .how3 .hw-row{list-style:none;margin:26px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;counter-reset:none}
 .hw{position:relative;display:grid;gap:8px;padding:22px 20px 20px;align-content:start}.hw b{font-size:17px}.hw>span:last-child{color:var(--text-2);font-size:14.5px;line-height:1.5}
 .hw-n{position:absolute;top:16px;right:18px;font-weight:800;font-size:13px;color:var(--text-3,var(--text-2));opacity:.7}
@@ -1270,7 +1282,7 @@ ru:{
  cl_t:"Клиенты",cl_sub:"Все, кто писал вам через подключённые каналы.",cl_name:"Клиент",cl_ch:"Канал",cl_last:"Последний контакт",cl_visits:"Визиты",cl_spent:"Сумма",cl_status:"Статус",cl_open:"Открыть чат",cl_count:(n)=>`${n} ${n%10===1&&n%100!==11?"клиент":[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?"клиента":"клиентов"}`,cl_vip:"Постоянный",cl_new:"Новый",cl_contact:"Личный контакт",
  rq_t_b:"Записи",rq_t_r:"Заявки",rq_sub_b:"Календарь записей, которые сделал ИИ. Подтверждайте и отменяйте в один клик.",rq_sub_r:"Заявки, которые ИИ собрал из переписки: что случилось, где и насколько срочно.",
  stg_new:"Новые",stg_progress:"В работе",stg_done:"Готово",next:"Дальше",prev:"Назад",confirm:"Подтвердить",cancel:"Отменить",any_urg:"Вся срочность",
- urg:{high:"Срочно",normal:"Обычная",low:"Не срочно"},p_new:"Новая",p_ok:"Подтверждена",p_wait:"Ждёт ответа",p_ex:"Пример",from_chat:"из чата",mb_src:"добавлено вручную",day_empty:"В этот день записей нет",
+ urg:{high:"Срочно",normal:"Обычная",low:"Не срочно"},p_new:"Новая",p_ok:"Подтверждена",p_wait:"Ждёт ответа",p_ex:"Пример",from_chat:"из чата",mb_src:"добавлено вручную",day_empty:"В этот день записей нет",wk_day:"День",wk_week:"Неделя",wk_now:"Сегодня",
  ai_t:"ИИ-сотрудник",ai_sub:"Как ИИ работает, что знает и когда молчит. Всё применяется сразу.",
  mode_t:"Режим работы",mode_auto:"Автоответ",mode_auto_p:"ИИ сам отвечает клиентам и записывает их.",mode_sug:"Подсказка",mode_sug_p:"ИИ готовит черновик, вы отправляете одной кнопкой.",
  guard_t:"Защита личных сообщений",g_contacts:"Молчать с контактами из телефонной книги",g_contacts_p:"Друзья и семья никогда не получат ответ от ИИ.",g_off:"Молчать на сообщения не о работе",g_off_p:"ИИ промолчит и пришлёт вам уведомление.",g_pause:"Пауза, когда я отвечаю сам",g_pause_p:"Если вы написали в чат, ИИ в нём больше не вмешивается.",g_hours:"Отвечать только вне рабочих часов",g_hours_p:"Днём отвечаете вы, вечером и ночью — ИИ.",
@@ -1351,7 +1363,7 @@ fr:{
  cl_t:"Clients",cl_sub:"Toutes les personnes qui vous ont écrit sur vos canaux.",cl_name:"Client",cl_ch:"Canal",cl_last:"Dernier contact",cl_visits:"Visites",cl_spent:"Montant",cl_status:"Statut",cl_open:"Ouvrir le chat",cl_count:(n)=>`${n} client${n>1?"s":""}`,cl_vip:"Fidèle",cl_new:"Nouveau",cl_contact:"Contact perso",
  rq_t_b:"Rendez-vous",rq_t_r:"Demandes",rq_sub_b:"L'agenda des rendez-vous pris par l'IA. Confirmez ou annulez en un clic.",rq_sub_r:"Les demandes que l'IA a tirées des conversations : quoi, où, à quel point c'est urgent.",
  stg_new:"Nouvelles",stg_progress:"En cours",stg_done:"Terminées",next:"Suivant",prev:"Retour",confirm:"Confirmer",cancel:"Annuler",any_urg:"Toute urgence",
- urg:{high:"Urgent",normal:"Normal",low:"Pas urgent"},p_new:"Nouveau",p_ok:"Confirmé",p_wait:"En attente",p_ex:"Exemple",from_chat:"via le chat",mb_src:"ajouté manuellement",day_empty:"Aucun rendez-vous ce jour-là",
+ urg:{high:"Urgent",normal:"Normal",low:"Pas urgent"},p_new:"Nouveau",p_ok:"Confirmé",p_wait:"En attente",p_ex:"Exemple",from_chat:"via le chat",mb_src:"ajouté manuellement",day_empty:"Aucun rendez-vous ce jour-là",wk_day:"Jour",wk_week:"Semaine",wk_now:"Aujourd'hui",
  ai_t:"Employé IA",ai_sub:"Comment l'IA travaille, ce qu'elle sait et quand elle se tait. Appliqué immédiatement.",
  mode_t:"Mode de travail",mode_auto:"Automatique",mode_auto_p:"L'IA répond et réserve seule.",mode_sug:"Suggestion",mode_sug_p:"L'IA prépare un brouillon, vous l'envoyez en un clic.",
  guard_t:"Protection des messages perso",g_contacts:"Se taire avec les contacts du répertoire",g_contacts_p:"Amis et famille ne reçoivent jamais de réponse de l'IA.",g_off:"Se taire si ce n'est pas du travail",g_off_p:"L'IA se tait et vous envoie une notification.",g_pause:"Pause quand je réponds moi-même",g_pause_p:"Si vous écrivez dans un chat, l'IA n'y intervient plus.",g_hours:"Répondre seulement hors horaires",g_hours_p:"La journée c'est vous, le soir et la nuit c'est l'IA.",
@@ -1432,7 +1444,7 @@ de:{
  cl_t:"Kunden",cl_sub:"Alle, die Ihnen über verbundene Kanäle geschrieben haben.",cl_name:"Kunde",cl_ch:"Kanal",cl_last:"Letzter Kontakt",cl_visits:"Besuche",cl_spent:"Umsatz",cl_status:"Status",cl_open:"Chat öffnen",cl_count:(n)=>`${n} ${n===1?"Kunde":"Kunden"}`,cl_vip:"Stammkunde",cl_new:"Neu",cl_contact:"Privatkontakt",
  rq_t_b:"Termine",rq_t_r:"Aufträge",rq_sub_b:"Der Kalender der Termine, die die KI vergeben hat. Bestätigen oder absagen mit einem Klick.",rq_sub_r:"Aufträge, die die KI aus den Gesprächen erstellt hat: was, wo und wie dringend.",
  stg_new:"Neu",stg_progress:"In Arbeit",stg_done:"Erledigt",next:"Weiter",prev:"Zurück",confirm:"Bestätigen",cancel:"Absagen",any_urg:"Jede Dringlichkeit",
- urg:{high:"Dringend",normal:"Normal",low:"Nicht dringend"},p_new:"Neu",p_ok:"Bestätigt",p_wait:"Wartet",p_ex:"Beispiel",from_chat:"aus dem Chat",mb_src:"manuell hinzugefügt",day_empty:"An diesem Tag keine Termine",
+ urg:{high:"Dringend",normal:"Normal",low:"Nicht dringend"},p_new:"Neu",p_ok:"Bestätigt",p_wait:"Wartet",p_ex:"Beispiel",from_chat:"aus dem Chat",mb_src:"manuell hinzugefügt",day_empty:"An diesem Tag keine Termine",wk_day:"Tag",wk_week:"Woche",wk_now:"Heute",
  ai_t:"KI-Mitarbeiter",ai_sub:"Wie die KI arbeitet, was sie weiß und wann sie schweigt. Gilt sofort.",
  mode_t:"Arbeitsmodus",mode_auto:"Automatisch",mode_auto_p:"Die KI antwortet und bucht selbst.",mode_sug:"Vorschlag",mode_sug_p:"Die KI schreibt einen Entwurf, Sie senden mit einem Klick.",
  guard_t:"Schutz privater Nachrichten",g_contacts:"Bei Kontakten aus dem Telefonbuch schweigen",g_contacts_p:"Freunde und Familie bekommen nie eine KI-Antwort.",g_off:"Bei Nachrichten ohne Arbeitsbezug schweigen",g_off_p:"Die KI schweigt und benachrichtigt Sie.",g_pause:"Pause, wenn ich selbst antworte",g_pause_p:"Schreiben Sie in einen Chat, greift die KI dort nicht mehr ein.",g_hours:"Nur außerhalb der Öffnungszeiten antworten",g_hours_p:"Tagsüber Sie, abends und nachts die KI.",
@@ -1513,7 +1525,7 @@ en:{
  cl_t:"Clients",cl_sub:"Everyone who has written to you on your channels.",cl_name:"Client",cl_ch:"Channel",cl_last:"Last contact",cl_visits:"Visits",cl_spent:"Amount",cl_status:"Status",cl_open:"Open chat",cl_count:(n)=>`${n} client${n>1?"s":""}`,cl_vip:"Regular",cl_new:"New",cl_contact:"Personal contact",
  rq_t_b:"Appointments",rq_t_r:"Requests",rq_sub_b:"The calendar of appointments booked by the AI. Confirm or cancel in one click.",rq_sub_r:"The requests the AI pulled from conversations: what, where, how urgent.",
  stg_new:"New",stg_progress:"In progress",stg_done:"Done",next:"Next",prev:"Back",confirm:"Confirm",cancel:"Cancel",any_urg:"Any urgency",
- urg:{high:"Urgent",normal:"Normal",low:"Not urgent"},p_new:"New",p_ok:"Confirmed",p_wait:"Pending",p_ex:"Example",from_chat:"via chat",mb_src:"added manually",day_empty:"No appointments that day",
+ urg:{high:"Urgent",normal:"Normal",low:"Not urgent"},p_new:"New",p_ok:"Confirmed",p_wait:"Pending",p_ex:"Example",from_chat:"via chat",mb_src:"added manually",day_empty:"No appointments that day",wk_day:"Day",wk_week:"Week",wk_now:"Today",
  ai_t:"AI employee",ai_sub:"How the AI works, what it knows and when it stays quiet. Applied immediately.",
  mode_t:"Work mode",mode_auto:"Automatic",mode_auto_p:"The AI replies and books on its own.",mode_sug:"Suggestion",mode_sug_p:"The AI prepares a draft, you send it in one click.",
  guard_t:"Personal message protection",g_contacts:"Stay quiet with phone contacts",g_contacts_p:"Friends and family never get an AI reply.",g_off:"Stay quiet if it's not about work",g_off_p:"The AI stays quiet and sends you a notification.",g_pause:"Pause when I reply myself",g_pause_p:"If you write in a chat, the AI no longer steps in there.",g_hours:"Reply only outside opening hours",g_hours_p:"During the day it's you, evenings and nights it's the AI.",
@@ -2373,16 +2385,41 @@ function pageClients(){
   </div>`;
 }
 
+/* ---------- Week calendar ---------- */
+function weekHTML(staffId){
+  const st = S(), mon = addDays(new Date(), -((new Date().getDay()+6)%7) + 7*(ui.wk||0)), days = [0,1,2,3,4,5,6].map(i => iso(addDays(mon,i)));
+  const hs = Object.values(st.biz.hours||{}).filter(Boolean);
+  let open = hs.length ? Math.min(...hs.map(h => mm(h[0]))) : 540, close = hs.length ? Math.max(...hs.map(h => mm(h[1]))) : 1140;
+  const items = st.items.filter(i => i.kind==="booking" && i.status!=="cancelled" && days.includes(i.date) && (!staffId || i.staff===staffId));
+  items.forEach(i => { open = Math.min(open, mm(i.time)); close = Math.max(close, mm(i.time) + durC(i.service)); });
+  open = Math.floor(open/60)*60; close = Math.ceil(close/60)*60; const PX = 0.9, H = (close-open)*PX, today = iso(new Date());
+  const f = (d,o) => new Intl.DateTimeFormat(loc(),o).format(parseIso(d));
+  const hrs = []; for(let m=open; m<close; m+=60) hrs.push(m);
+  const col = (d) => { const dd = parseIso(d), h = st.biz.hours[dd.getDay()], whole = dayBlockedC(d);
+    const shade = (a,z,cls) => `<div class="wk-off ${cls||""}" style="top:${(a-open)*PX}px;height:${Math.max(0,(z-a)*PX)}px"></div>`;
+    let bg = !h || whole ? shade(open, close, "full") : shade(open, mm(h[0])) + shade(mm(h[1]), close);
+    bg += (st.blocks||[]).filter(x => x.t1 && x.d1===d).map(x => shade(mm(x.t1), mm(x.t2), "blk")).join("");
+    const ev = items.filter(i => i.date===d).sort((a,b) => a.time.localeCompare(b.time)).map(i => { const dur = durC(i.service) + (i.extras||[]).reduce((n,x) => n + durC(x), 0);
+      return `<button class="wk-ev ${i.status==="new"&&!i.example?"new":""}" data-act="pickDay" data-d="${d}" style="top:${(mm(i.time)-open)*PX}px;height:${Math.max(22,dur*PX-2)}px"><b>${i.time} ${esc(i.client)}</b><span>${esc(i.service)}${(i.extras||[]).length?" +":""}${i.staffName?" · "+esc(i.staffName):""}</span></button>`; }).join("");
+    return `<div class="wk-col ${d===today?"today":""}" style="height:${H}px">${hrs.map(m => `<i style="top:${(m-open)*PX}px"></i>`).join("")}${bg}${ev}</div>`; };
+  return `<div class="wk-nav"><button class="icon-btn" data-act="wkGo" data-n="-1" aria-label="prev">${ic("left","sm")}</button><b>${esc(f(days[0],{day:"numeric",month:"short"}))} – ${esc(f(days[6],{day:"numeric",month:"short"}))}</b><button class="icon-btn" data-act="wkGo" data-n="1" aria-label="next">${ic("right","sm")}</button>${ui.wk?`<button class="btn btn-sm btn-ghost" data-act="wkGo" data-n="0">${t("wk_now")}</button>`:""}<span class="pill line" style="margin-left:auto">${items.length}</span></div>
+  <div class="card wk-card"><div class="wk"><div class="wk-head"><span></span>${days.map(d => `<span class="${d===today?"today":""}"><small>${esc(f(d,{weekday:"short"}))}</small><b>${parseIso(d).getDate()}</b></span>`).join("")}</div>
+  <div class="wk-body"><div class="wk-times" style="height:${H}px">${hrs.map(m => `<span style="top:${(m-open)*PX}px">${pad(Math.floor(m/60))}:00</span>`).join("")}</div>${days.map(col).join("")}</div></div></div>`;
+}
+
 /* ---------- Requests / bookings ---------- */
 function pageRequests(){
   const st = S();
   if(isBooking()){
     const days = []; for(let i=0;i<10;i++){ const d = addDays(new Date(), i); days.push(iso(d)); }
+    if(ui.day && !days.includes(ui.day) && ui.day > days[0]) days.splice(0, days.length, ...[0,1,2,3,4,5,6,7,8,9].map(k => iso(addDays(parseIso(ui.day), k-3))).filter(d => d >= iso(new Date())));
     if(!ui.day || !days.includes(ui.day)) ui.day = days.find(d => st.items.some(i => i.date===d)) || days[0];
     const staffF = (st.team && st.team.kind==="salon") ? (st.team.staff||[]).filter(x => x.name) : [];
     const list = st.items.filter(i => i.date===ui.day && (!ui.staffF || i.staff===ui.staffF)).sort((a,b) => a.time.localeCompare(b.time));
     return `<div class="page">
       ${pageHead(t("rq_t_b"), t("rq_sub_b"), `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-act="mbOpen">${ic("plus","sm")}${t("mb_add")}</button><button class="btn btn-sm" data-act="blkOpen">${ic("clock","sm")}${t("blk_add")}</button></div>`)}
+      <div class="seg" style="justify-self:start">${[["day",t("wk_day")],["week",t("wk_week")]].map(([k,l]) => `<button data-act="bkView" data-v="${k}" aria-pressed="${(ui.bkView||"day")===k}">${esc(l)}</button>`).join("")}</div>
+      ${ui.bkView==="week" ? (staffF.length ? `<div class="seg" style="flex-wrap:wrap;justify-self:start">${[["",t("bk_all")], ...staffF.map(x => [x.id, x.name])].map(([id,n]) => `<button data-act="staffF" data-s="${esc(id)}" aria-pressed="${(ui.staffF||"")===id}">${esc(n)}</button>`).join("")}</div>` : "") + weekHTML(ui.staffF) + blocksHTML() + "</div>" : `
       <div class="cal-strip">${days.map(d => { const n = st.items.filter(i => i.date===d).length; const dd = parseIso(d); const closed = !st.biz.hours[dd.getDay()] || dayBlockedC(d);
         return `<button class="cal-day" data-act="pickDay" data-d="${d}" aria-pressed="${ui.day===d}" style="${closed?"opacity:.5":""}"><small>${new Intl.DateTimeFormat(loc(),{weekday:"short"}).format(dd)}</small><b>${dd.getDate()}</b><i>${n?n+" ●":closed?"—":"·"}</i></button>`; }).join("")}</div>
       ${staffF.length ? `<div class="seg" style="flex-wrap:wrap;justify-self:start">${[["",t("bk_all")], ...staffF.map(x => [x.id, x.name])].map(([id,n]) => `<button data-act="staffF" data-s="${esc(id)}" aria-pressed="${(ui.staffF||"")===id}">${esc(n)}</button>`).join("")}</div>` : ""}
@@ -2391,7 +2428,7 @@ function pageRequests(){
         ${list.length ? list.map(b => `<div class="slot ${b.status==="new"&&!b.example?"live":""}"><span class="tm">${b.time}</span><div>${`<strong>${esc(b.client)}</strong><span>${esc(b.service)}${(b.extras||[]).map(x => " + "+esc(x)).join("")}${b.staffName?` · <b>${esc(b.staffName)}</b>`:""} · ${money(b.price||0)} · ${b.source==="manual"?t("mb_src"):esc(CH_NAME[b.source]||b.source)+(b.example?"":" · "+t("from_chat"))}</span>`}</div>
           <div class="acts">${itemPill(b)}${b.deposit&&!b.depPaid&&!b.example?`<button class="btn btn-sm" data-act="depPaid" data-id="${b.id}">${ic("check","sm")}${t("dep_mark")}</button>`:""}${b.status!=="confirmed"?`<button class="btn btn-sm" data-act="confirmBk" data-id="${b.id}">${ic("check","sm")}${t("confirm")}</button>`:""}<button class="btn btn-sm btn-ghost" data-act="cancelBk" data-id="${b.id}">${ic("x","sm")}${t("cancel")}</button></div></div>`).join("")
         : `<div class="card-pad"><p class="muted">${dayBlockedC(ui.day) ? t("blk_day_closed") : t("day_empty")}</p></div>`}
-      </div>${blocksHTML()}</div>`;
+      </div>${blocksHTML()}</div>`}`;
   }
   const stages = [["new",t("stg_new"),""],["progress",t("stg_progress"),"p"],["done",t("stg_done"),"d"]];
   const items = st.items.filter(i => ui.urg==="all" || i.urgency===ui.urg);
@@ -3105,7 +3142,9 @@ const ACT = {
   draftSkip(){ if(!pendingDraft) return; pendingDraft = null; msgs = msgs.filter(m => m.text !== t("c_waiting")); log(t("l_skip")); ui.writeAs = "owner"; refreshInbox(); },
   resetChat(){ resetChat(); refreshInbox(); },
   simRemind(){ simRemind(); }, simReturn(){ simReturn(); },
-  pickDay(el){ ui.day = el.dataset.d; render(); },
+  pickDay(el){ ui.day = el.dataset.d; ui.bkView = "day"; render(); },
+  bkView(el){ ui.bkView = el.dataset.v; render(); },
+  wkGo(el){ const n = +el.dataset.n; ui.wk = n ? (ui.wk||0) + n : 0; render(); },
   depPaid(el){ const b = S().items.find(i => i.id===el.dataset.id); if(b){ b.depPaid = true; b.status = "confirmed"; save(); toast(t("dep_paid"),"check"); render(); } },
   confirmBk(el){ const b = S().items.find(i => i.id===el.dataset.id); if(b){ b.status = "confirmed"; save(); toast(t("p_ok"),"check"); render(); } },
   cancelBk(el){ const st = S(), idx = st.items.findIndex(i => i.id===el.dataset.id); if(idx<0) return; const [gone] = st.items.splice(idx,1); const wasChat = chatItemId===gone.id; if(wasChat) chatItemId = null; save(); render();
