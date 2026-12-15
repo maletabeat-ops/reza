@@ -841,6 +841,16 @@ app.get("/sitemap.xml", (c) => {
 app.get("/:gfile{google[a-z0-9]+\\.html}", (c) => c.req.param("gfile") === process.env.GOOGLE_SITE_FILE ? c.text(`google-site-verification: ${c.req.param("gfile")}`) : c.notFound());
 app.get("/m/:slug", (c) => c.redirect(`/#m-${encodeURIComponent(c.req.param("slug"))}`));
 app.get("/find", (c) => c.redirect("/#find"));
+// META_DOMAIN_VERIFICATION = the code from Meta Business → Brand safety → Domains (meta-tag method)
+let indexHtml = null;
+const metaIndex = async (c, next) => {
+  const code = String(process.env.META_DOMAIN_VERIFICATION || "").replace(/[^a-z0-9]/gi, "");
+  if (!code) return next();
+  try { indexHtml ??= (await import("node:fs")).readFileSync("./public/index.html", "utf8"); } catch { return next(); }
+  return c.html(indexHtml.replace("</head>", `<meta name="facebook-domain-verification" content="${code}"></head>`));
+};
+app.get("/", metaIndex);
+app.get("/index.html", metaIndex);
 app.use("/*", serveStatic({ root: "./public" }));
 app.get("*", serveStatic({ path: "./public/index.html" }));
 
