@@ -87,7 +87,9 @@ export function dueRebooks(doc, today) {
     it.rebookSent = true;
     if (due < addDaysIso(today, -3)) continue;
     if (doc.items.some((x) => x !== it && x.kind === "booking" && x.status !== "cancelled" && x.chatId === it.chatId && x.date > it.date)) continue;
-    if ((doc.convos || []).some((c) => c.noRebook && (c.id === it.convo || c.chatId === it.chatId))) continue; // the client replied STOP
+    // only clients who said yes to these reminders themselves (rebookOK), and never after STOP
+    const cs = (doc.convos || []).filter((c) => c.id === it.convo || (c.chatId && c.chatId === it.chatId));
+    if (!cs.some((c) => c.rebookOK) || cs.some((c) => c.noRebook)) continue;
     out.push(it);
   }
   return out;
@@ -231,6 +233,11 @@ const fmtShort = (iso) => iso.slice(8, 10) + "." + iso.slice(5, 7);
 // Apply an AI decision to the document. Returns the text to send and owner notifications.
 // "owner" mode: Réza books provisionally (the slot is held) and the owner confirms; otherwise Réza confirms by herself
 export const ownerOK = (doc) => doc.biz.confirm === "owner";
+// owner mode: after how many minutes without an answer, and what happens then ("confirm" by Réza, or "cancel" = the request expires)
+export const confirmAfter = (doc) => Math.min(360, Math.max(30, Math.round(+doc.biz.confirmAfter || 60)));
+export const confirmMiss = (doc) => (doc.biz.confirmMiss === "cancel" ? "cancel" : "confirm");
+// next-visit reminders need the client's own yes: Réza asks once, right after a booking of a service with a return period
+export const askRebook = (doc, convo, svc) => !!(doc.biz.rebook && +svc.every > 0 && convo.chatId && !convo.rebookOK && !convo.noRebook && !convo.rebookAsked);
 export function applyDecision(doc, convo, res, { locale, source = "TG", chatId = null, bizConn = null }) {
   const T = tx(locale), notify = [];
   let reply = String(res.reply || "").trim();
@@ -259,7 +266,8 @@ export function applyDecision(doc, convo, res, { locale, source = "TG", chatId =
         if (depositOf(doc)) reply = (reply ? reply + "\n\n" : "") + T.dep(depositOf(doc).amt, depositOf(doc).cur, depositOf(doc).link);
         doc.alerts.push({ id: uid(), type: "book", name, x: `${fmtShort(date)} ${time}`, ts: now });
         doc.activity.push({ kind: "book", name, x: `${label}, ${fmtShort(date)} ${time}`, ts: now });
-        notify.push((ownerOK(doc) ? T.n_book_ask : T.n_book)(name, label, fmtDay(date, locale), time));
+        notify.push(ownerOK(doc) ? T.n_book_ask(name, label, fmtDay(date, locale), time, confirmAfter(doc), confirmMiss(doc)) : T.n_book(name, label, fmtDay(date, locale), time));
+        if (askRebook(doc, convo, svc)) { convo.rebookAsked = now; reply = (reply ? reply + "\n\n" : "") + T.rebook_ask; }
       } else {
         if (existing) existing.status = prev;
         const alt = freeSlots(doc, 7, opts).slice(0, 3).map((s) => `${fmtDay(s.date, locale)} ${s.time}`).join(", ");

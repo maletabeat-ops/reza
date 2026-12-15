@@ -336,6 +336,52 @@ test("owner-confirm mode: Réza holds the slot, the owner confirms, the client i
   await call("/api/state", { method: "PUT", body: { doc: d } });
 });
 
+test("owner-confirm mode with expiry: the master is reminded, then the request expires and the client gets other times", async () => {
+  const h = new Date().getUTCHours(), off = 12 - h; // a time zone where it is midday now
+  let d = (await call("/api/state")).json.doc; const tz0 = d.biz.tz;
+  d.biz.confirm = "owner"; d.biz.confirmAfter = 60; d.biz.confirmMiss = "cancel"; d.biz.tz = off === 0 ? "Etc/GMT" : `Etc/GMT${off > 0 ? "-" : "+"}${Math.abs(off)}`;
+  await call("/api/state", { method: "PUT", body: { doc: d } });
+  await tgUpdate(779, `/start ${slug}`);
+  const m = (await call("/api/public/masters")).json.masters.find((x) => x.slug === slug);
+  const s = m.free[m.free.length - 2];
+  await tgUpdate(779, `BOOK ${s.date} ${s.time} Oksana`);
+  let it;
+  for (let i = 0; i < 20 && !it; i++) { await wait(150); it = (await call("/api/state")).json.doc.items.find((x) => x.client === "Oksana"); }
+  assert.equal(it?.status, "new");
+  const age = async (min) => { const st = (await call("/api/state")).json.doc; st.items.find((x) => x.id === it.id).createdAt = Date.now() - min * 60e3; await call("/api/state", { method: "PUT", body: { doc: st } }); await call("/api/cron/reminders?key=k"); return (await call("/api/state")).json.doc; };
+  let st = await age(35);
+  assert.equal(st.items.find((x) => x.id === it.id).status, "new", "still waiting");
+  assert.equal(st.items.find((x) => x.id === it.id).nudged, true, "the master got a reminder");
+  st = await age(65);
+  const done = st.items.find((x) => x.id === it.id);
+  assert.equal(done.status, "cancelled"); assert.equal(done.expired, true);
+  assert.ok(st.convos.find((c) => c.id === "tg779").msgs.some((x) => x.from === "bot" && x.text.includes("🙏")), "the client is told and offered other times");
+  delete st.biz.confirm; delete st.biz.confirmAfter; delete st.biz.confirmMiss; st.biz.tz = tz0;
+  await call("/api/state", { method: "PUT", body: { doc: st } });
+});
+
+test("next-visit reminders need the client's own yes: asked once after booking, REMIND opts in, STOP opts out", async () => {
+  let d = (await call("/api/state")).json.doc; const svc0 = JSON.parse(JSON.stringify(d.biz.services));
+  d.biz.rebook = { on: true, ts: Date.now() }; d.biz.services.forEach((x) => { if (!x.addon) x.every = 3; });
+  await call("/api/state", { method: "PUT", body: { doc: d } });
+  await tgUpdate(780, `/start ${slug}`);
+  const m = (await call("/api/public/masters")).json.masters.find((x) => x.slug === slug);
+  const s = m.free[m.free.length - 3];
+  await tgUpdate(780, `BOOK ${s.date} ${s.time} Nina`);
+  let c;
+  for (let i = 0; i < 20 && !c?.rebookAsked; i++) { await wait(150); c = (await call("/api/state")).json.doc.convos.find((x) => x.id === "tg780"); }
+  assert.ok(c.rebookAsked && !c.rebookOK, "asked, not assumed");
+  assert.ok(c.msgs.some((x) => x.from === "bot" && x.text.includes("🔔")));
+  await tgUpdate(780, "Напомнить");
+  for (let i = 0; i < 20 && !c?.rebookOK; i++) { await wait(150); c = (await call("/api/state")).json.doc.convos.find((x) => x.id === "tg780"); }
+  assert.ok(c.rebookOK?.ts && c.rebookOK.text === "Напомнить", "the yes is kept with its date and words");
+  await tgUpdate(780, "Больше не напоминайте!");
+  for (let i = 0; i < 20 && !c?.noRebook; i++) { await wait(150); c = (await call("/api/state")).json.doc.convos.find((x) => x.id === "tg780"); }
+  assert.ok(c.noRebook && !c.rebookOK, "STOP wins");
+  d = (await call("/api/state")).json.doc; delete d.biz.rebook; d.biz.services = svc0;
+  await call("/api/state", { method: "PUT", body: { doc: d } });
+});
+
 test("Telegram: while the owner handles the chat, the AI stays silent", async () => {
   await tgUpdate(555, "are you there?");
   await wait(400);
@@ -1027,11 +1073,12 @@ test("next-visit reminder: once per visit, only when due and the client has not 
     { id: "c", kind: "booking", status: "confirmed", service: "Mani", date: ago(40), chatId: 3 },
     { id: "d", kind: "booking", status: "confirmed", service: "Cut", date: ago(21), chatId: 4 },
     { id: "e", kind: "booking", status: "confirmed", service: "Mani", date: ago(10), chatId: 5 },
-  ] };
-  assert.deepEqual(dueRebooks(doc, today).map((x) => x.id), ["a"]);
+    { id: "g", kind: "booking", status: "confirmed", service: "Mani", date: ago(21), chatId: 7 },
+  ], convos: [1, 2, 3, 4, 5].map((n) => ({ id: "tg" + n, chatId: n, rebookOK: { ts: 1 } })) };
+  assert.deepEqual(dueRebooks(doc, today).map((x) => x.id), ["a"], "g never said yes to reminders");
   assert.deepEqual(dueRebooks(doc, today), [], "never twice");
   assert.ok(!doc.items.find((x) => x.id === "e").rebookSent, "not due yet");
   doc.items.push({ id: "f", kind: "booking", status: "confirmed", service: "Mani", date: ago(21), chatId: 6, convo: "tg6" });
-  doc.convos = [{ id: "tg6", chatId: 6, noRebook: true }];
+  doc.convos.push({ id: "tg6", chatId: 6, rebookOK: { ts: 1 }, noRebook: true });
   assert.deepEqual(dueRebooks(doc, today), [], "the client replied STOP");
 });

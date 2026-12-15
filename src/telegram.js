@@ -151,6 +151,9 @@ async function handleBizMessage(m) {
   await handleClientMessage(link.business_id, chatId, who, text, { bizConn: link.conn_id });
 }
 
+export const STOP_RE = /^\s*(стоп|stop|отписаться|отписка|отпишите|не писать|не пишите|не напоминать|не напоминайте|больше не (напоминайте|пишите|напоминать)|unsubscribe|ne plus (rappeler|écrire)|désabonner|me désabonner|abmelden|nicht mehr (erinnern|schreiben))\s*[.!]*\s*$/i;
+const REMIND_RE = /^\s*(да,?\s*)?(напомнить|напомните|напоминайте)\s*[.!]*\s*$|^\s*(oui,?\s*)?rappel(ez-moi|er)?\s*[.!]*\s*$|^\s*(ja,?\s*)?erinnern\s*[.!]*\s*$|^\s*(yes,?\s*)?remind( me)?\s*[.!]*\s*$/i;
+
 export async function handleClientMessage(businessId, chatId, who, text, opts = {}) {
   const ch = opts.ch || "TG", convoId = opts.convoId || "tg" + chatId;
   const send = opts.send || ((t) => sendText(chatId, t, opts.bizConn || null));
@@ -170,10 +173,17 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
   });
   const locale = row.locale, T = tx(locale), convo = doc.convos.find((x) => x.id === convoId);
   // "STOP": no more next-visit reminders for this client (the day-before reminder of a booked visit still comes)
-  if (/^\s*(стоп|stop|не напоминать|ne plus rappeler|nicht mehr erinnern)\s*[.!]?\s*$/i.test(text)) {
-    await updateDoc(businessId, (d) => { const c = d.convos.find((x) => x.id === convoId); c.noRebook = true; c.msgs.push({ from: "bot", text: T.rebook_off, ts: Date.now() }); });
+  // checked by plain rules before the AI, so a refusal never depends on the AI understanding it
+  if (STOP_RE.test(text)) {
+    await updateDoc(businessId, (d) => { const c = d.convos.find((x) => x.id === convoId); c.noRebook = { ts: Date.now(), text: text.slice(0, 60) }; delete c.rebookOK; c.msgs.push({ from: "bot", text: T.rebook_off, ts: Date.now() }); });
     await send(T.rebook_off);
     return "rebook opt-out";
+  }
+  // the client's own yes to next-visit reminders (asked once after a booking): kept with the date and the words used
+  if (convo.rebookAsked && !convo.noRebook && REMIND_RE.test(text)) {
+    await updateDoc(businessId, (d) => { const c = d.convos.find((x) => x.id === convoId); c.rebookOK = { ts: Date.now(), ch, text: text.slice(0, 60) }; c.msgs.push({ from: "bot", text: T.rebook_yes, ts: Date.now() }); });
+    await send(T.rebook_yes);
+    return "rebook opt-in";
   }
 
   // 2) the owner is handling it, the AI is paused, it is working hours and the owner answers then,
@@ -235,6 +245,6 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
   const sent = out.reply ? await send(out.reply) : null;
   await notifyOwner({ ...row, doc }, out.notify, out.kind || "book");
   if (out.ignored) await notifyOwner({ ...row, doc }, [T.n_personal(convo.name, text.slice(0, 120))], "personal");
-  if (out.reply && doc.referredBy && !doc.refActive) await rewardActivation(businessId).catch((e) => console.error("[referral]", e.message));
+  if (out.reply && doc.referredBy && !doc.refActive) await rewardActivation(businessId, ch === "TG" ? chatId : null).catch((e) => console.error("[referral]", e.message));
   return !out.reply || decision.failed ? `${out.reply ? "sent fallback, " : "no reply "} (ai ${decision.failed ? "failed: " + (decision.error || "unknown") : "action " + decision.action})${out.reply ? " send=" + String(JSON.stringify(sent ?? null)).slice(0, 200) : ""}` : { replied: true, aiFailed: !!decision.failed, send: sent };
 }

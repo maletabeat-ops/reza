@@ -13,7 +13,7 @@ import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
-import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS, itemDur, dueRebooks, ownerOK, invitedTrialDays } from "./logic.js";
+import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS, itemDur, dueRebooks, ownerOK, confirmAfter, confirmMiss, invitedTrialDays } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
@@ -327,6 +327,8 @@ app.post("/api/convos/:id/manage", auth, async (c) => {
 });
 
 // Owner confirms or declines a booking; the client is told in their chat (Telegram, or the booking-page chat)
+// two or three free times for the same service, offered when a booking cannot take place
+const altSlots = (d, it, locale) => freeSlots(d, 7, { service: it.service, extras: it.extras || [] }).filter((x) => !(x.date === it.date && x.time === it.time)).slice(0, 3).map((x) => `${fmtDay(x.date, locale)} ${x.time}`).join(", ");
 async function tellClient(row, it, text) {
   if (it.chatId) await sendText(it.chatId, text, it.bizConn || null).catch((e) => console.error("[tell]", e.message));
 }
@@ -339,7 +341,7 @@ app.post("/api/items/:id/status", auth, async (c) => {
     const it = d.items.find((x) => x.id === id); if (!it || it.status === status || it.status === "cancelled") return;
     it.status = status; it0 = { ...it };
     if (it.kind !== "booking" || it.example || it.source === "manual") return;
-    msg = status === "confirmed" ? T.bk_ok(d.biz.name, fmtDay(it.date, row0.locale), it.time, [it.service, ...(it.extras || [])].join(" + ")) : T.bk_no(d.biz.name, fmtDay(it.date, row0.locale), it.time);
+    msg = status === "confirmed" ? T.bk_ok(d.biz.name, fmtDay(it.date, row0.locale), it.time, [it.service, ...(it.extras || [])].join(" + ")) : T.bk_no(d.biz.name, fmtDay(it.date, row0.locale), it.time, altSlots(d, it, row0.locale));
     const conv = it.convo ? d.convos.find((x) => x.id === it.convo) : null;
     if (conv) conv.msgs.push({ from: "bot", text: msg, ts: Date.now() });
   });
@@ -843,17 +845,30 @@ async function remindersOnce() {
   const rows = await q(`select id, locale, tg_owner_chat from businesses where sphere = 'beauty'`);
   let sent = 0;
   for (const r of rows) {
-    const todo = []; let digest = null;
+    const todo = [], owner = []; let digest = null;
     await updateDoc(r.id, (d) => {
       const now = localNow(d.biz.tz || "Europe/Moscow"), tomorrow = addDaysIso(now.date, 1);
-      // owner mode: a booking nobody confirmed within 3 hours is confirmed by Réza, so the client is not lost
-      if (ownerOK(d) && now.min >= 8 * 60 && now.min < 22 * 60) for (const it of d.items) {
-        if (it.kind !== "booking" || it.status !== "new" || it.example || it.source === "manual" || !(it.createdAt < Date.now() - 3 * 3600e3)) continue;
-        it.status = "confirmed"; it.autoOK = true;
-        const msg = tx(r.locale).bk_ok(d.biz.name, fmtDay(it.date, r.locale), it.time, [it.service, ...(it.extras || [])].join(" + "));
-        const conv = it.convo ? d.convos.find((x) => x.id === it.convo) : null;
-        if (conv) conv.msgs.push({ from: "bot", text: msg, ts: Date.now() });
-        if (it.chatId) todo.push(["TG", it.chatId, msg, it.bizConn || null]);
+      // owner mode: a booking not confirmed in time is confirmed by Réza or expires (the owner's choice).
+      // Nothing is sent at night: what falls due between 22:00 and 8:00 is settled at 8:00.
+      if (ownerOK(d) && now.min >= 8 * 60 && now.min < 22 * 60) {
+        const after = confirmAfter(d) * 60e3, miss = confirmMiss(d), T = tx(r.locale);
+        for (const it of d.items) {
+          if (it.kind !== "booking" || it.status !== "new" || it.example || it.source === "manual" || !it.createdAt) continue;
+          const age = Date.now() - it.createdAt, what = [it.service, ...(it.extras || [])].join(" + ");
+          if (age < after) {
+            if (age >= after / 2 && !it.nudged) { it.nudged = true; owner.push(T.n_pending(it.client, what, fmtDay(it.date, r.locale), it.time, Math.max(1, Math.round((after - age) / 60e3)), miss)); }
+            continue;
+          }
+          let msg;
+          if (miss === "cancel") {
+            it.status = "cancelled"; it.expired = true;
+            msg = T.bk_exp(d.biz.name, fmtDay(it.date, r.locale), it.time, altSlots(d, it, r.locale));
+            owner.push(T.n_expired(it.client, fmtDay(it.date, r.locale), it.time));
+          } else { it.status = "confirmed"; it.autoOK = true; msg = T.bk_ok(d.biz.name, fmtDay(it.date, r.locale), it.time, what); }
+          const conv = it.convo ? d.convos.find((x) => x.id === it.convo) : null;
+          if (conv) conv.msgs.push({ from: "bot", text: msg, ts: Date.now() });
+          if (it.chatId) todo.push(["TG", it.chatId, msg, it.bizConn || null]);
+        }
       }
       // evening summary for the owner: tomorrow's visits, once a day between 20:00 and 23:00, only when there are some
       if (d.biz.digest !== false && now.min >= 20 * 60 && now.min < 23 * 60 && d.digestFor !== tomorrow) {
@@ -881,6 +896,7 @@ async function remindersOnce() {
         }
       }
     });
+    if (owner.length) await notifyOwner(r, owner, "book").catch((e) => console.error("[confirm]", e.message));
     if (digest) await notifyOwner(r, [digest]).catch((e) => console.error("[digest]", e.message));
     for (const [kind, to, text, extra] of todo) {
       if (kind === "TG") await sendText(to, text, extra);

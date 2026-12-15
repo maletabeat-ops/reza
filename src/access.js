@@ -23,7 +23,13 @@ export async function isBlocked(row) {
 }
 
 // An invited master got her first real client answer: the master who invited her gets +3 weeks (once).
-export async function rewardActivation(businessId) {
+export async function rewardActivation(businessId, clientChat = null) {
+  // not counted: the "client" is the master or the inviter themselves, or both accounts use the same Telegram
+  const own = await q(`select id, tg_owner_chat as tg, doc->>'referredBy' as ref from businesses where id = $1`, [businessId]);
+  const inv = own[0]?.ref ? await q(`select tg_owner_chat as tg from businesses where id = $1`, [own[0].ref]) : [];
+  const chats = [own[0]?.tg, inv[0]?.tg].filter(Boolean).map(String);
+  if (clientChat && chats.includes(String(clientChat))) return;
+  if (chats.length === 2 && chats[0] === chats[1]) return;
   let inviter = null;
   await updateDoc(businessId, (d) => { if (d.referredBy && !d.refActive) { d.refActive = true; inviter = d.referredBy; } });
   if (!inviter) return;
