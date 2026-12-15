@@ -380,7 +380,7 @@ const publicMaster = (row, full = false) => {
   const d = row.doc, now = localNow(d.biz.tz || "Europe/Moscow"), until = addDaysIso(now.date, 8);
   return {
     slug: row.slug, sphere: row.sphere, locale: row.locale,
-    name: d.biz.name, city: d.biz.city, address: d.biz.address, cur: d.biz.cur,
+    name: d.biz.name, kind: String(d.biz.kind || "").slice(0, 60), city: d.biz.city, address: d.biz.address, cur: d.biz.cur,
     wa: /^\+\d{8,15}$/.test(d.biz.wa || "") ? d.biz.wa : "",
     services: d.biz.services, hours: d.biz.hours, today: now.date,
     free: row.sphere === "beauty" ? freeSlots(d, 8) : [],
