@@ -4,7 +4,8 @@
 // At most one message a day, between 10:00 and 19:00 in the master's time zone. Zeros are never shown as a result.
 import { q, updateDoc } from "./db.js";
 import { sendMail, mailConfigured, emailLayout } from "./mail.js";
-import { trialEnds, pricingFor, localNow, TZ_DEFAULT } from "./logic.js";
+import { trialEnds, pricingFor, localNow, TZ_DEFAULT, missingSteps } from "./logic.js";
+export { missingSteps };
 import { notifyOwner } from "./telegram.js";
 
 const PUBLIC_URL = () => (process.env.PUBLIC_URL || "").replace(/\/+$/, "");
@@ -22,15 +23,6 @@ export function weekStats(doc, since, until = Date.now()) {
   }
   const bk = (doc.items || []).filter((i) => i.kind === "booking" && !i.example && i.source !== "manual" && i.status !== "cancelled" && i.createdAt >= since && i.createdAt < until);
   return { answered, chats: chats.size, off, bookings: bk.length, sum: bk.reduce((n, i) => n + (+i.price || 0), 0), saved: answered * 2 };
-}
-
-// Setup steps still missing, checked on the server's copy of the account
-export function missingSteps(doc) {
-  const out = [];
-  if (!(doc.ob?.svc || (doc.biz?.services || []).some((s) => +s.price > 0))) out.push("svc");
-  if (!(doc.tgBiz?.enabled || (doc.convos || []).length)) out.push("ch");
-  if (!doc.ob?.test) out.push("test");
-  return out;
 }
 
 // Which message is due now (or null). Pure, so it can be tested.

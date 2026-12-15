@@ -1,7 +1,7 @@
 // Owner statistics: who uses Reza, from where, and how much. Visible only to ADMIN_EMAILS.
 // Page views are anonymous daily counters: no cookies, no IP; the country comes from the visitor's time zone.
 import { q, fixRow } from "./db.js";
-import { activeStaff, planFor } from "./logic.js";
+import { activeStaff, planFor, missingSteps, trialEnds } from "./logic.js";
 import { countryOf } from "./geo.js";
 export { countryOf };
 
@@ -43,6 +43,11 @@ export async function adminStats() {
       msgs: msgs.length, msgs7: msgs.filter((m) => now - m.ts < 7 * DAY).length,
       byCh: count(msgs, (m) => m.ch), bookings: d.items.filter((i) => !i.example && i.status !== "cancelled").length,
       channels: { tg: !!r.tg_owner_chat, tgBiz: !!d.tgBiz?.enabled, ig: !!d.ig?.connected, web: d.convos.some((c) => c.ch === "WEB") },
+      // pilot funnel: set up → Réza answered a real client → a booking made by Réza → paying
+      setup: !missingSteps(d).length, missing: missingSteps(d),
+      reply1: Math.min(Infinity, ...d.convos.flatMap((c) => c.msgs.filter((m) => m.from === "bot").map((m) => m.ts || Infinity))),
+      aiBk: d.items.filter((i) => i.kind === "booking" && !i.example && i.source !== "manual" && i.status !== "cancelled").length,
+      trialLeft: Math.ceil((trialEnds(d) - now) / DAY),
     };
   });
   const signups = []; for (let i = 29; i >= 0; i--) { const day = new Date(now - i * DAY).toISOString().slice(0, 10); signups.push([day, biz.filter((b) => new Date(b.created).toISOString().slice(0, 10) === day).length]); }
@@ -60,6 +65,6 @@ export async function adminStats() {
     byCountry: count(biz, (b) => b.country), byCity: count(biz, (b) => b.city.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase())).slice(0, 20),
     bySphere: count(biz, (b) => b.sphere), byPlan: count(biz, (b) => b.plan), signups, viewDays,
     viewsByCountry: sum(views, (v) => v.country), viewsByPath: sum(views, (v) => v.path), viewsByRef: sum(views, (v) => v.ref),
-    businesses: biz.sort((a, b) => (b.last || b.created) - (a.last || a.created)).slice(0, 300),
+    businesses: biz.map((b) => ({ ...b, reply1: Number.isFinite(b.reply1) ? b.reply1 : null })).sort((a, b) => (b.last || b.created) - (a.last || a.created)).slice(0, 300),
   };
 }

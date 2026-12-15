@@ -74,6 +74,15 @@ export function freeSlots(doc, days = 7, opts = {}) {
 // The free slot (with the masters free then), or null
 export const slotFree = (doc, date, time, opts = {}) => freeSlots(doc, 14, opts).find((s) => s.date === date && s.time === time) || null;
 
+// Setup steps still missing, checked on the server's copy of the account
+export function missingSteps(doc) {
+  const out = [];
+  if (!(doc.ob?.svc || (doc.biz?.services || []).some((s) => +s.price > 0))) out.push("svc");
+  if (!(doc.tgBiz?.enabled || (doc.convos || []).length)) out.push("ch");
+  if (!doc.ob?.test) out.push("test");
+  return out;
+}
+
 // "Time for the next visit": past Telegram visits whose service has a return period (weeks) that fell due in the last 3 days,
 // for clients who have not booked again. Each visit is looked at once (rebookSent), even when no message is sent.
 export function dueRebooks(doc, today) {
