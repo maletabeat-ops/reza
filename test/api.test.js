@@ -308,6 +308,34 @@ test("Telegram: client starts a chat, the AI books, the owner replies", async ()
   assert.equal(c2.human, true, "owner reply pauses the AI in this chat");
 });
 
+test("owner-confirm mode: Réza holds the slot, the owner confirms, the client is told; notifications can be turned off", async () => {
+  let d = (await call("/api/state")).json.doc; d.biz.confirm = "owner"; d.biz.notify = { personal: false };
+  await call("/api/state", { method: "PUT", body: { doc: d } });
+  await tgUpdate(777, `/start ${slug}`);
+  const m = (await call("/api/public/masters")).json.masters.find((x) => x.slug === slug);
+  const s = m.free[3];
+  await tgUpdate(777, `BOOK ${s.date} ${s.time} Vera`);
+  let it;
+  for (let i = 0; i < 20 && !it; i++) { await wait(150); it = (await call("/api/state")).json.doc.items.find((x) => x.client === "Vera"); }
+  assert.equal(it?.status, "new", "waits for the owner");
+  const m2 = (await call("/api/public/masters")).json.masters.find((x) => x.slug === slug);
+  assert.ok(!m2.free.some((x) => x.date === s.date && x.time === s.time), "the slot is held meanwhile");
+  const ok = await call(`/api/items/${it.id}/status`, { method: "POST", body: { status: "confirmed" } });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.json.doc.items.find((x) => x.id === it.id).status, "confirmed");
+  assert.ok(ok.json.doc.convos.find((c) => c.id === "tg777").msgs.some((x) => x.from === "bot" && /✅/.test(x.text)), "the client is told");
+  // a stale dashboard copy cannot bring it back to "new"
+  d = ok.json.doc; d.items.find((x) => x.id === it.id).status = "new";
+  const put = await call("/api/state", { method: "PUT", body: { doc: d } });
+  assert.equal(put.json.doc.items.find((x) => x.id === it.id).status, "confirmed");
+  assert.equal(put.json.doc.biz.notify.personal, false);
+  const no = await call(`/api/items/${it.id}/status`, { method: "POST", body: { status: "cancelled" } });
+  assert.equal(no.json.doc.items.find((x) => x.id === it.id).status, "cancelled");
+  assert.equal((await call(`/api/items/${it.id}/status`, { method: "POST", body: { status: "maybe" } })).status, 400);
+  d = no.json.doc; delete d.biz.confirm; delete d.biz.notify;
+  await call("/api/state", { method: "PUT", body: { doc: d } });
+});
+
 test("Telegram: while the owner handles the chat, the AI stays silent", async () => {
   await tgUpdate(555, "are you there?");
   await wait(400);

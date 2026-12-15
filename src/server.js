@@ -13,7 +13,7 @@ import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
-import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS, itemDur, dueRebooks } from "./logic.js";
+import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS, itemDur, dueRebooks, ownerOK } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
@@ -326,6 +326,27 @@ app.post("/api/convos/:id/manage", auth, async (c) => {
   return c.json({ doc, ver });
 });
 
+// Owner confirms or declines a booking; the client is told in their chat (Telegram, or the booking-page chat)
+async function tellClient(row, it, text) {
+  if (it.chatId) await sendText(it.chatId, text, it.bizConn || null).catch((e) => console.error("[tell]", e.message));
+}
+app.post("/api/items/:id/status", auth, async (c) => {
+  const b = await c.req.json().catch(() => ({}));
+  const status = b.status, id = String(c.req.param("id")).slice(0, 60);
+  if (!["confirmed", "cancelled"].includes(status)) return bad(c, "bad_status");
+  const row0 = c.get("biz"), T = tx(row0.locale); let msg = null, it0 = null;
+  const { doc, ver } = await updateDoc(row0.id, (d) => {
+    const it = d.items.find((x) => x.id === id); if (!it || it.status === status || it.status === "cancelled") return;
+    it.status = status; it0 = { ...it };
+    if (it.kind !== "booking" || it.example || it.source === "manual") return;
+    msg = status === "confirmed" ? T.bk_ok(d.biz.name, fmtDay(it.date, row0.locale), it.time, [it.service, ...(it.extras || [])].join(" + ")) : T.bk_no(d.biz.name, fmtDay(it.date, row0.locale), it.time);
+    const conv = it.convo ? d.convos.find((x) => x.id === it.convo) : null;
+    if (conv) conv.msgs.push({ from: "bot", text: msg, ts: Date.now() });
+  });
+  if (msg && it0) await tellClient(row0, it0, msg);
+  return c.json({ doc, ver });
+});
+
 // AI in the dashboard: the test chat and the price import
 app.post("/api/ai/test", auth, async (c) => {
   const b = await c.req.json().catch(() => ({}));
@@ -397,7 +418,7 @@ app.post("/api/public/masters/:slug/book", async (c) => {
       if (!slot) throw Object.assign(new Error("slot"), { code: "slot_taken" });
       const staff = slot.staff ? activeStaff(d).find((s) => s.id === slot.staff[0]) : null;
       itemId = uid();
-      d.items.push({ id: itemId, kind: "booking", client: b.name, phone: b.phone, service: svc.name, price: svc.price, date: b.date, time: b.time, ...(staff ? { staff: staff.id, staffName: staff.name } : {}), source: "RZ", status: "new", example: false, ...((dep = depositOf(d)) ? { deposit: true, depAmt: dep.amt } : {}), createdAt: now });
+      d.items.push({ id: itemId, kind: "booking", client: b.name, phone: b.phone, service: svc.name, price: svc.price, date: b.date, time: b.time, ...(staff ? { staff: staff.id, staffName: staff.name } : {}), source: "RZ", status: ownerOK(d) ? "new" : "confirmed", example: false, ...((dep = depositOf(d)) ? { deposit: true, depAmt: dep.amt } : {}), createdAt: now });
       d.alerts.push({ id: uid(), type: "book", name: b.name, x: `${b.date.slice(8)}.${b.date.slice(5, 7)} ${b.time}`, ts: now });
       d.activity.push({ kind: "book", name: b.name, x: svc.name, ts: now });
       note = T.n_book(`${b.name} (${b.phone}, ${T.web})`, staff ? `${svc.name} · ${staff.name}` : svc.name, fmtDay(b.date, row.locale), b.time);
@@ -412,7 +433,7 @@ app.post("/api/public/masters/:slug/book", async (c) => {
     }
   }).catch((e) => ({ error: e.code || "invalid" }));
   if (res.error) return bad(c, res.error, res.error === "slot_taken" ? 409 : 400);
-  await notifyOwner(row, [note]);
+  await notifyOwner(row, [note], "book");
   return c.json({ ok: true, id: itemId, ...(dep ? { deposit: dep } : {}) });
 });
 
@@ -825,6 +846,15 @@ async function remindersOnce() {
     const todo = []; let digest = null;
     await updateDoc(r.id, (d) => {
       const now = localNow(d.biz.tz || "Europe/Moscow"), tomorrow = addDaysIso(now.date, 1);
+      // owner mode: a booking nobody confirmed within 3 hours is confirmed by Réza, so the client is not lost
+      if (ownerOK(d) && now.min >= 8 * 60 && now.min < 22 * 60) for (const it of d.items) {
+        if (it.kind !== "booking" || it.status !== "new" || it.example || it.source === "manual" || !(it.createdAt < Date.now() - 3 * 3600e3)) continue;
+        it.status = "confirmed"; it.autoOK = true;
+        const msg = tx(r.locale).bk_ok(d.biz.name, fmtDay(it.date, r.locale), it.time, [it.service, ...(it.extras || [])].join(" + "));
+        const conv = it.convo ? d.convos.find((x) => x.id === it.convo) : null;
+        if (conv) conv.msgs.push({ from: "bot", text: msg, ts: Date.now() });
+        if (it.chatId) todo.push(["TG", it.chatId, msg, it.bizConn || null]);
+      }
       // evening summary for the owner: tomorrow's visits, once a day between 20:00 and 23:00, only when there are some
       if (d.biz.digest !== false && now.min >= 20 * 60 && now.min < 23 * 60 && d.digestFor !== tomorrow) {
         d.digestFor = tomorrow;

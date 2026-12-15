@@ -68,7 +68,9 @@ export async function setupTelegram(publicUrl) {
   }
 }
 
-export async function notifyOwner(row, texts) {
+// kind: "book" | "wait" | "personal" — the owner can turn each kind off in Settings (doc.biz.notify)
+export async function notifyOwner(row, texts, kind = "") {
+  if (kind && row?.doc?.biz?.notify?.[kind] === false) return;
   // the installed app gets a push too (fire and forget: a slow push service must not delay the reply)
   if (row?.id && texts?.length) pushToBusiness(row.id, "Réza", texts.join("\n")).catch(() => {});
   if (!row?.tg_owner_chat) return;
@@ -188,7 +190,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
       const c = d.convos.find((x) => x.id === convoId); c.read = false; if (c.status !== "personal") c.status = "waiting";
       d.alerts.push({ id: uid(), type: "handoff", name: c.name, ts: Date.now(), convo: c.id });
     });
-    await notifyOwner(row, [T.n_wait(convo.name, text.slice(0, 120))]);
+    await notifyOwner(row, [T.n_wait(convo.name, text.slice(0, 120))], "wait");
     return "owner_turn: " + [locked && "subscription/trial locked", doc.paused && "AI paused", convo.human && "owner took over this chat", !locked && !doc.paused && !convo.human && "off-hours rule"].filter(Boolean).join(", ");
   }
 
@@ -202,7 +204,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
       const c = d.convos.find((x) => x.id === convoId);
       c.draft = { ...decision, ts: Date.now() }; c.read = false; c.status = "waiting";
     });
-    await notifyOwner(row, [T.n_draft(convo.name)]);
+    await notifyOwner(row, [T.n_draft(convo.name)], "wait");
     return "draft (suggest mode)";
   }
 
@@ -220,7 +222,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
         reply = fresh ? basicReply(d, row, cl, { noLink: ch === "WEB" }) : ack ? tx(cl).basic_more : "";
         if (fresh) { c.basicTs = Date.now(); c.ackTs = 0; } else if (ack) c.ackTs = Date.now();
       }
-      out = { reply, notify: [T.n_wait(c.name, text.slice(0, 120))] };
+      out = { reply, notify: [T.n_wait(c.name, text.slice(0, 120))], kind: "wait" };
     } else {
       out = applyDecision(d, c, decision, { locale, source: ch, chatId, bizConn: opts.bizConn || null });
     }
@@ -231,7 +233,8 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
     if (decision.note) c.note = decision.note;
   });
   const sent = out.reply ? await send(out.reply) : null;
-  await notifyOwner(row, out.notify);
+  await notifyOwner({ ...row, doc }, out.notify, out.kind || "book");
+  if (out.ignored) await notifyOwner({ ...row, doc }, [T.n_personal(convo.name, text.slice(0, 120))], "personal");
   if (out.reply && doc.referredBy && !doc.refActive) await rewardActivation(businessId).catch((e) => console.error("[referral]", e.message));
   return !out.reply || decision.failed ? `${out.reply ? "sent fallback, " : "no reply "} (ai ${decision.failed ? "failed: " + (decision.error || "unknown") : "action " + decision.action})${out.reply ? " send=" + String(JSON.stringify(sent ?? null)).slice(0, 200) : ""}` : { replied: true, aiFailed: !!decision.failed, send: sent };
 }

@@ -203,7 +203,7 @@ ${slots}
 
 BOOKING
 - To book you need a service from the list, a free slot from the list and the client's first name.${needPhone ? " This chat is the only contact with the client, so also ask for a phone number and write it after the name in booking.name, e.g. \"Anna (+33 6 12 34 56 78)\"." : ""} Ask for what is missing, one question at a time. Propose at most 3 slots at once.
-${team.length ? `- Each free slot lists in [brackets] the masters free then. Check that the master does the service. Put the chosen master's name in booking.staff and name the master in your confirmation. If the client wants a specific master, offer only that master's slots.\n` : `- Leave booking.staff empty.\n`}- Before booking, send ONE short recap and ask the client to confirm it: weekday + date, time, service (+ add-ons), total price${team.length ? ", master" : ""}. Example: "Wednesday 16 Dec at 10:00, manicure + nail art, 50 €. Shall I book it?" Set action "book" (with "booking") only in the reply to the client\'s clear yes to that recap, with exactly the recapped details. If anything changed since the recap, recap again. Then confirm in the reply and say a reminder will come the day before.
+${team.length ? `- Each free slot lists in [brackets] the masters free then. Check that the master does the service. Put the chosen master's name in booking.staff and name the master in your confirmation. If the client wants a specific master, offer only that master's slots.\n` : `- Leave booking.staff empty.\n`}- Before booking, send ONE short recap and ask the client to confirm it: weekday + date, time, service (+ add-ons), total price${team.length ? ", master" : ""}. Example: "Wednesday 16 Dec at 10:00, manicure + nail art, 50 €. Shall I book it?" Set action "book" (with "booking") only in the reply to the client\'s clear yes to that recap, with exactly the recapped details. If anything changed since the recap, recap again. ${doc.biz.confirm === "owner" ? `Then tell the client the time is reserved for them and ${b.owner} will confirm it shortly (you will write as soon as it is confirmed). Do not say it is final yet.` : "Then confirm in the reply and say a reminder will come the day before."}
 - Add-ons: only add one the client explicitly accepted. If the client declines an add-on, never offer it again in this chat.${doc.guard?.deposit ? "\n- After confirming a booking, say that a link to pay a 20% deposit will follow." : ""}
 - To move a booking, set "book" with the new slot (the old one is released). To cancel, action "cancel".${depositOf(doc) ? `\n- A deposit of ${depositOf(doc).amt} ${depositOf(doc).cur} secures each booking. When you confirm a booking, mention it briefly; the payment link is added to your message automatically, never write a link yourself.` : ""}
 ${existing ? `THIS CLIENT ALREADY HAS: ${existing.service}, ${existing.date} ${existing.time}, name ${existing.client}.` : "This client has no booking yet."}
@@ -224,6 +224,8 @@ Set "booking" to null.`;
 const fmtShort = (iso) => iso.slice(8, 10) + "." + iso.slice(5, 7);
 
 // Apply an AI decision to the document. Returns the text to send and owner notifications.
+// "owner" mode: Réza books provisionally (the slot is held) and the owner confirms; otherwise Réza confirms by herself
+export const ownerOK = (doc) => doc.biz.confirm === "owner";
 export function applyDecision(doc, convo, res, { locale, source = "TG", chatId = null, bizConn = null }) {
   const T = tx(locale), notify = [];
   let reply = String(res.reply || "").trim();
@@ -248,11 +250,11 @@ export function applyDecision(doc, convo, res, { locale, source = "TG", chatId =
         const name = String(bk.name || convo.name).slice(0, 60);
         const staff = slot.staff ? activeStaff(doc).find((s) => s.id === slot.staff[0]) : null;
         const label = (staff ? `${svc.name} · ${staff.name}` : svc.name) + extras.map((x) => ` + ${x.name}`).join("");
-        doc.items.push({ id: uid(), kind: "booking", client: name, service: svc.name, price: (+svc.price || 0) + extras.reduce((n, x) => n + (+x.price || 0), 0), ...(extras.length ? { extras: extras.map((x) => x.name) } : {}), date, time, ...(staff ? { staff: staff.id, staffName: staff.name } : {}), source, status: "new", example: false, convo: convo.id, chatId, bizConn, ...(convo.phone ? { phone: convo.phone } : {}), ...(depositOf(doc) ? { deposit: true, depAmt: depositOf(doc).amt } : {}), createdAt: now });
+        doc.items.push({ id: uid(), kind: "booking", client: name, service: svc.name, price: (+svc.price || 0) + extras.reduce((n, x) => n + (+x.price || 0), 0), ...(extras.length ? { extras: extras.map((x) => x.name) } : {}), date, time, ...(staff ? { staff: staff.id, staffName: staff.name } : {}), source, status: ownerOK(doc) ? "new" : "confirmed", example: false, convo: convo.id, chatId, bizConn, ...(convo.phone ? { phone: convo.phone } : {}), ...(depositOf(doc) ? { deposit: true, depAmt: depositOf(doc).amt } : {}), createdAt: now });
         if (depositOf(doc)) reply = (reply ? reply + "\n\n" : "") + T.dep(depositOf(doc).amt, depositOf(doc).cur, depositOf(doc).link);
         doc.alerts.push({ id: uid(), type: "book", name, x: `${fmtShort(date)} ${time}`, ts: now });
         doc.activity.push({ kind: "book", name, x: `${label}, ${fmtShort(date)} ${time}`, ts: now });
-        notify.push(T.n_book(name, label, fmtDay(date, locale), time));
+        notify.push((ownerOK(doc) ? T.n_book_ask : T.n_book)(name, label, fmtDay(date, locale), time));
       } else {
         if (existing) existing.status = prev;
         const alt = freeSlots(doc, 7, opts).slice(0, 3).map((s) => `${fmtDay(s.date, locale)} ${s.time}`).join(", ");

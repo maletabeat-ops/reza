@@ -47,7 +47,11 @@ export function mergeDoc(server, client, deletedItems = []) {
 
   const gone = new Set(deletedItems);
   const byId = new Map(out.items.filter((i) => !gone.has(i.id)).map((i) => [i.id, i]));
-  for (const ci of client.items || []) byId.set(ci.id, { ...(byId.get(ci.id) || {}), ...ci });
+  for (const ci of client.items || []) {
+    const si = byId.get(ci.id) || {};
+    // a stale browser copy must not bring a booking back to "new" after the server confirmed or cancelled it
+    byId.set(ci.id, { ...si, ...ci, ...(si.status && si.status !== "new" && ci.status === "new" ? { status: si.status } : {}) });
+  }
   out.items = [...byId.values()].slice(-2000);
 
   for (const cc of client.convos || []) {
