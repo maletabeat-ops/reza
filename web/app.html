@@ -3354,7 +3354,9 @@ async function srvInit(){
       history.replaceState(null, "", location.pathname + location.hash);
       setTimeout(() => toast(t({ok:"ig_ok", denied:"ig_denied", unavailable:"ig_unavail"}[igr] || "ig_error"), igr==="ok" ? "check" : "info"), 400);
     }
-    setInterval(srvPoll, 12000);
+    setInterval(srvPoll, 3000); // light check (only the version) so new messages show up within seconds
+    document.addEventListener("visibilitychange", () => { if(!document.hidden) srvPoll(); });
+    addEventListener("focus", () => srvPoll());
   }catch(e){ SRV.on = false; }
 }
 function softRefresh(){
@@ -3365,8 +3367,9 @@ function softRefresh(){
 async function srvPoll(){
   if(!SRV.on || !store.user || document.hidden || SRV.timer) return;
   try{
-    const j = await api("/api/state");
-    if(j.ver !== SRV.ver){
+    if(SRV.polling) return; SRV.polling = true;
+    const j = await api("/api/state?since=" + encodeURIComponent(SRV.ver ?? "")).finally(() => { SRV.polling = false; });
+    if(!j.same && j.ver !== SRV.ver){
       const before = SRV.alerts;
       SRV.doc = j.doc; SRV.ver = j.ver; SRV.lastIds = new Set(j.doc.items.map(i => i.id)); SRV.alerts = j.doc.alerts.length;
       if(SRV.me) SRV.me.tgLinked = j.tgLinked;
@@ -4023,7 +4026,7 @@ function wcMount(m){
   WC.timer = setInterval(() => { // the master's personal answers appear here
     if(!$("#wcCard")){ clearInterval(WC.timer); return; }
     if(!document.hidden && !WC.busy && wcSid(m.slug)) wcLoad(m);
-  }, 8000);
+  }, 3000);
 }
 async function wcLoad(m){
   try{

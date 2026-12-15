@@ -199,7 +199,9 @@ app.get("/api/me", async (c) => {
   return c.json(row ? meJson(user, row) : { user });
 });
 app.get("/api/state", auth, async (c) => {
-  const row = await getBusiness("id", c.get("biz").id);
+  const since = c.req.query("since"), cur = c.get("biz");
+  if (since && String(cur.ver) === since) return c.json({ ver: cur.ver, same: true }); // cheap frequent polling: nothing changed
+  const row = cur.doc ? cur : await getBusiness("id", cur.id);
   return c.json({ doc: row.doc, ver: row.ver, tgLinked: !!row.tg_owner_chat });
 });
 app.put("/api/state", auth, async (c) => {
