@@ -42,7 +42,7 @@ export const findStaff = (doc, name) => {
 export function freeSlots(doc, days = 7, opts = {}) {
   const tz = doc.biz.tz || "Europe/Moscow", now = localNow(tz), res = [], team = activeStaff(doc);
   for (let i = 0; i < days; i++) {
-    const date = addDaysIso(now.date, i), dow = dowOf(date), h = doc.biz.hours[dow];
+    const date = addDaysIso(now.date, i), dow = dowOf(date), h = (doc.biz.hours || {})[dow];
     if (!h) continue;
     for (let m = toMin(h[0]); m + 60 <= toMin(h[1]); m += 60) {
       const time = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
@@ -225,11 +225,14 @@ export function applyDecision(doc, convo, res, { locale, source = "TG", chatId =
       notify.push(T.n_req(data.client, data.title, T.urg[urgency]));
     }
   } else if (res.action === "handoff") {
+    const already = convo.status === "waiting" && !convo.read; // one alert per waiting chat, not one per message
     convo.status = "waiting"; convo.read = false;
-    doc.alerts.push({ id: uid(), type: "handoff", name: convo.name, ts: now, convo: convo.id });
-    doc.activity.push({ kind: "handoff", name: convo.name, ts: now });
-    const last = [...convo.msgs].reverse().find((m) => m.from === "client");
-    notify.push(T.n_wait(convo.name, (last?.text || "").slice(0, 120)));
+    if (!already) {
+      doc.alerts.push({ id: uid(), type: "handoff", name: convo.name, ts: now, convo: convo.id });
+      doc.activity.push({ kind: "handoff", name: convo.name, ts: now });
+      const last = [...convo.msgs].reverse().find((m) => m.from === "client");
+      notify.push(T.n_wait(convo.name, (last?.text || "").slice(0, 120)));
+    }
   } else {
     doc.activity.push({ kind: "reply", name: convo.name, ts: now });
   }
