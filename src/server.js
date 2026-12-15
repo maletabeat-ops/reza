@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import { initDb, q, getBusiness, updateDoc, fixRow, dataRegion } from "./db.js";
 import { sendMail, mailConfigured, mailInfo, emailLayout } from "./mail.js";
 import { sendLifecycle, trialMailsOnce, firstName, lifecycleMail } from "./lifecycle.js";
+import { coachOnce } from "./coach.js";
 import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
@@ -102,7 +103,7 @@ app.post("/api/auth/signup", async (c) => {
   doc.biz.mode = sphere === "beauty" ? "booking" : "request";
   if (name) doc.biz.owner = name;
   Object.assign(doc, { items: [], convos: [], alerts: [], activity: [], readAt: 0, trialStart: Date.now(), team: cleanTeam(doc.team), refCode: crypto.randomBytes(5).toString("hex") });
-  for (const k of ["billing", "mails", "paidUntil", "referredBy", "refRewarded", "refMonths", "refDiscount", "trialDays", "refActive", "refBonus"]) delete doc[k];
+  for (const k of ["billing", "mails", "paidUntil", "referredBy", "refRewarded", "refMonths", "refDiscount", "trialDays", "refActive", "refBonus", "coach", "coachDay", "weekFor", "digestFor"]) delete doc[k];
   // invited by another master: two free months instead of one
   const ref = String(body.data.ref || "").trim().slice(0, 20);
   if (ref) {
@@ -838,6 +839,7 @@ async function runReminders() {
   try {
     const n = await remindersOnce();
     await trialMailsOnce().catch((e) => console.error("[mail] trial", e.message));
+    await coachOnce().catch((e) => console.error("[coach]", e.message));
     return n;
   } finally { remindersBusy = false; }
 }

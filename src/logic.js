@@ -10,10 +10,10 @@ export const uid = () => crypto.randomBytes(6).toString("base64url");
 export const toMin = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
 
 // Current date/time in the business time zone
-export function localNow(tz) {
+export function localNow(tz, at = Date.now()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
     timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short",
-  }).formatToParts(new Date()).map((p) => [p.type, p.value]));
+  }).formatToParts(new Date(at)).map((p) => [p.type, p.value]));
   const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday);
   return { date: `${parts.year}-${parts.month}-${parts.day}`, min: Number(parts.hour) * 60 + Number(parts.minute), hm: `${parts.hour}:${parts.minute}`, dow };
 }

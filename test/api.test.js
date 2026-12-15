@@ -1082,3 +1082,33 @@ test("next-visit reminder: once per visit, only when due and the client has not 
   doc.convos.push({ id: "tg6", chatId: 6, rebookOK: { ts: 1 }, noRebook: true });
   assert.deepEqual(dueRebooks(doc, today), [], "the client replied STOP");
 });
+
+test("first weeks: each step only when it fits what is really done; reports never show zeros", async () => {
+  const { coachDue, coachText, weekStats, missingSteps } = await import("../src/coach.js");
+  const D = 864e5, start = Date.UTC(2026, 11, 1, 9), hours = Object.fromEntries([1,2,3,4,5].map((d) => [d, ["09:00", "19:00"]]));
+  const doc = { trialStart: start, biz: { tz: "UTC", cur: "€", hours, services: [{ name: "Mani", price: 0 }] }, convos: [], items: [], ob: {} };
+  assert.equal(coachDue(doc, start + 0.5 * D), null, "nothing on day 0");
+  assert.equal(coachDue(doc, start + 1.2 * D), "setup");
+  assert.deepEqual(missingSteps(doc), ["svc", "ch", "test"]);
+  assert.match(coachText("setup", "ru", doc), /услуги и цены[\s\S]*Telegram[\s\S]*тестовом чате/);
+  doc.coach = { setup: 1 };
+  assert.match(coachText("first", "ru", doc, { now: start + 3.1 * D, link: "L1" }), /L1/, "no clients yet: the link to share");
+  // a client wrote at night (Tuesday 02:00) and Réza booked her
+  const night = Date.UTC(2026, 11, 2, 2);
+  doc.convos.push({ id: "tg1", msgs: [{ from: "client", ts: night }, { from: "bot", ts: night + 1000 }, { from: "bot", ts: night + 2000 }] });
+  doc.items.push({ kind: "booking", source: "TG", status: "confirmed", price: 40, createdAt: night + 2000 });
+  doc.items.push({ kind: "booking", source: "manual", status: "confirmed", price: 99, createdAt: night });
+  assert.deepEqual(weekStats(doc, start, start + 7 * D), { answered: 2, chats: 1, off: 2, bookings: 1, sum: 40, saved: 4 });
+  assert.match(coachText("first", "ru", doc, { now: start + 3.1 * D }), /ответила клиентам: 1/);
+  doc.coach.first = 1;
+  assert.equal(coachDue(doc, start + 7.5 * D), "week1");
+  const w = coachText("week1", "ru", doc, { now: start + 7.5 * D });
+  assert.match(w, /ответов клиентам: 2 \(в нерабочее время: 2\)/); assert.match(w, /записей через Réza: 1 на 40 €/); assert.doesNotMatch(w, /сэкономлено/, "4 minutes is not shown");
+  doc.coach.week1 = 1;
+  assert.equal(coachDue(doc, start + 15 * D, { payable: true }), "left7");
+  assert.equal(coachDue(doc, start + 15 * D, { payable: true, paying: true }), null, "nothing about the trial for payers");
+  assert.equal(coachDue(doc, start + 15 * D, { payable: false }), null, "free regions: no trial talk");
+  doc.coach.left7 = 1;
+  assert.equal(coachDue(doc, start + 21.5 * D, { payable: true }), "ended");
+  assert.equal(coachText("weekly", "ru", doc, { now: start + 30 * D }), null, "an empty week sends nothing");
+});
