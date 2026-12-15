@@ -3846,7 +3846,11 @@ mSlots = function(m, days=7){
   const last = iso(addDays(new Date(), days-1));
   const mp = ui.mp && ui.mp.id===m.id ? ui.mp : null, svc = m.services[mp ? mp.svc : 0];
   const ok = (id) => { const x = (m.team||[]).find(z => z.id===id); return x && (!mp || !mp.staff || mp.staff===id) && (!x.services || !x.services.length || (svc && x.services.includes(svc.name))); };
-  return m.free.filter(s => s.date <= last && (!s.staff || s.staff.some(ok)) && !(m.team && m.team.length ? false : (store.cbook||[]).some(b => b.mid===m.id && b.date===s.date && b.time===s.time)));
+  const full = (SRV.mfull||{})[m.slug];
+  if(!full && !(SRV.mload||{})[m.slug]){ (SRV.mload = SRV.mload||{})[m.slug] = 1;
+    api(`/api/public/masters/${encodeURIComponent(m.slug)}`).then(j => { (SRV.mfull = SRV.mfull||{})[m.slug] = j.master.freeBy || {}; if(ui.mp && ui.mp.id===m.id) keepForm(() => renderMasterPage(m.id)); }).catch(() => {}); }
+  const src = full && full[mp ? mp.svc : 0] ? full[mp ? mp.svc : 0] : m.free;
+  return src.filter(s => s.date <= last && (!s.staff || s.staff.some(ok)) && !(m.team && m.team.length ? false : (store.cbook||[]).some(b => b.mid===m.id && b.date===s.date && b.time===s.time)));
 };
 async function loadMasters(){ try{ const j = await api("/api/public/masters"); SRV.masters = j.masters; SRV.mastersSoon = !!j.soon; }catch(e){ SRV.masters = []; SRV.mastersSoon = true; } }
 const _renderFind = renderFind;
@@ -3880,11 +3884,12 @@ doBook = async function(){
     const res = await api(`/api/public/masters/${encodeURIComponent(m.slug)}/book`, {method:"POST", body:{name, phone, svc:mp.svc, date: mp.time ? mp.day : null, time: mp.time || null, addr, prob, staff: mp.staff || null}});
     (store.cbook ||= []).push({id:uid(), mid:m.id, mname:m.name, v:m.v, service:svc.name, price:svc.price, date: mp.time ? mp.day : null, time: mp.time, ts:Date.now()}); save();
     mp.done = {date: mp.time ? mp.day : null, time: mp.time, dep: res && res.deposit && /^https:\/\//.test(res.deposit.link) ? res.deposit : null};
+    if(SRV.mfull) delete SRV.mfull[m.slug]; if(SRV.mload) delete SRV.mload[m.slug];
     await loadMasters(); renderMasterPage(m.id);
     $("#bookCard")?.scrollIntoView({behavior:"smooth", block:"start"});
     toast(isB ? t("c_ok_b") : t("c_ok_r"), "check");
   }catch(x){
-    if(x.code === "slot_taken"){ await loadMasters(); mp.time = null; renderMasterPage(m.id); const e2 = $("#cErr"); if(e2){ e2.textContent = t("c_err_taken"); e2.hidden = false; } }
+    if(x.code === "slot_taken"){ if(SRV.mfull) delete SRV.mfull[m.slug]; if(SRV.mload) delete SRV.mload[m.slug]; await loadMasters(); mp.time = null; renderMasterPage(m.id); const e2 = $("#cErr"); if(e2){ e2.textContent = t("c_err_taken"); e2.hidden = false; } }
     else { e.textContent = t("err_server"); e.hidden = false; }
   }
 };

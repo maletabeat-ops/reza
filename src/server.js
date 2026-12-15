@@ -348,7 +348,7 @@ app.post("/api/ai/import", auth, async (c) => {
 });
 
 // ---------- public catalogue and booking ----------
-const publicMaster = (row) => {
+const publicMaster = (row, full = false) => {
   const d = row.doc, now = localNow(d.biz.tz || "Europe/Moscow"), until = addDaysIso(now.date, 8);
   return {
     slug: row.slug, sphere: row.sphere, locale: row.locale,
@@ -356,6 +356,8 @@ const publicMaster = (row) => {
     wa: /^\+\d{8,15}$/.test(d.biz.wa || "") ? d.biz.wa : "",
     services: d.biz.services, hours: d.biz.hours, today: now.date,
     free: row.sphere === "beauty" ? freeSlots(d, 8) : [],
+    // the master's own page: free times for each service, so a long visit is only offered where it fits
+    ...(full && row.sphere === "beauty" ? { freeBy: Object.fromEntries((d.biz.services || []).map((x, i) => [i, x.addon ? null : freeSlots(d, 8, { service: x.name })]).filter((e) => e[1])) } : {}),
     team: activeStaff(d).map((s) => ({ id: s.id, name: s.name, role: s.role, services: s.services, off: s.off })),
     busyCount: d.items.filter((i) => i.date >= now.date && i.date <= until).length,
     bot: getBotUsername(),
@@ -369,7 +371,7 @@ app.get("/api/public/masters", async (c) => {
 app.get("/api/public/masters/:slug", async (c) => {
   const row = await getBusiness("slug", c.req.param("slug"));
   if (!row || !row.published || blockedDoc(row.doc, "")) return bad(c, "not_found", 404);
-  return c.json({ master: publicMaster(row) });
+  return c.json({ master: publicMaster(row, true) });
 });
 const BookBody = z.object({
   name: z.string().trim().min(1).max(60), phone: z.string().trim().min(6).max(30),

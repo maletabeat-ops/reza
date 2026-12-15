@@ -247,6 +247,8 @@ test("public catalogue lists the business and books a free slot once", async () 
   const body = { name: "Client", phone: "+7 900 000 00 00", svc: 0, date: slot.date, time: slot.time };
   assert.equal((await call(`/api/public/masters/${slug}/book`, { method: "POST", body })).status, 200);
   assert.equal((await call(`/api/public/masters/${slug}/book`, { method: "POST", body })).status, 409, "same slot twice");
+  const one = (await call(`/api/public/masters/${slug}`)).json.master;
+  assert.ok(one.freeBy && Array.isArray(one.freeBy[0]) && !one.freeBy[0].some((x) => x.date === body.date && x.time === body.time), "per-service times on the master page");
   const st = await call("/api/state");
   assert.equal(st.json.doc.items.filter((i) => i.source === "RZ").length, 1);
 });
@@ -972,4 +974,16 @@ test("add-ons lengthen the visit and the buffer keeps a pause after it", async (
   doc.biz.buffer = 45;
   times = freeSlots(doc, 3).filter((x) => x.date === day).map((x) => x.time);
   assert.ok(!times.includes("12:00") && times.includes("13:00"), times.join(","));
+});
+
+test("a master's page offers times per service, so a long visit is only offered where it fits", async () => {
+  const { freeSlots } = await import("../src/logic.js");
+  const hours = Object.fromEntries([0,1,2,3,4,5,6].map((d) => [d, ["09:00", "19:00"]]));
+  const day = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const doc = { biz: { tz: "UTC", hours, services: [{ name: "Short", price: 10, duration: 30 }, { name: "Long", price: 90, duration: 180 }] }, team: { kind: "solo", staff: [] },
+    items: [{ kind: "booking", status: "new", date: day, time: "13:00", service: "Short" }] };
+  const short = freeSlots(doc, 3, { service: "Short" }).filter((x) => x.date === day).map((x) => x.time);
+  const long = freeSlots(doc, 3, { service: "Long" }).filter((x) => x.date === day).map((x) => x.time);
+  assert.ok(short.includes("11:00") && short.includes("17:00") && short.includes("18:00"), short.join(","));
+  assert.ok(!long.includes("11:00") && !long.includes("17:00") && long.includes("10:00") && long.includes("14:00"), long.join(","));
 });
