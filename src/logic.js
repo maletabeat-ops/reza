@@ -2,7 +2,7 @@
 // local time, free slots, the AI prompt, and applying the AI decision to a business document.
 import crypto from "node:crypto";
 import { tx, fmtDay } from "./i18n.js";
-import { countryOf, zoneOf, PRICES, localHint } from "./geo.js";
+import { countryOf, zoneOf, PRICES, localHint, softOptIn } from "./geo.js";
 
 export const TZ_DEFAULT = { ru: "Asia/Almaty", fr: "Europe/Paris", de: "Europe/Berlin", en: "Europe/Dublin" };
 const pad = (n) => String(n).padStart(2, "0");
@@ -97,8 +97,9 @@ export function dueRebooks(doc, today) {
     if (due < addDaysIso(today, -3)) continue;
     if (doc.items.some((x) => x !== it && x.kind === "booking" && x.status !== "cancelled" && x.chatId === it.chatId && x.date > it.date)) continue;
     // only clients who said yes to these reminders themselves (rebookOK), and never after STOP
+    // never after STOP; outside the EU/UK/CH only clients who said yes themselves (rebookOK)
     const cs = (doc.convos || []).filter((c) => c.id === it.convo || (c.chatId && c.chatId === it.chatId));
-    if (!cs.some((c) => c.rebookOK) || cs.some((c) => c.noRebook)) continue;
+    if (cs.some((c) => c.noRebook) || (rebookOptIn(doc) && !cs.some((c) => c.rebookOK))) continue;
     out.push(it);
   }
   return out;
@@ -245,8 +246,9 @@ export const ownerOK = (doc) => doc.biz.confirm === "owner";
 // owner mode: after how many minutes without an answer, and what happens then ("confirm" by Réza, or "cancel" = the request expires)
 export const confirmAfter = (doc) => Math.min(360, Math.max(30, Math.round(+doc.biz.confirmAfter || 60)));
 export const confirmMiss = (doc) => (doc.biz.confirmMiss === "cancel" ? "cancel" : "confirm");
-// next-visit reminders need the client's own yes: Réza asks once, right after a booking of a service with a return period
-export const askRebook = (doc, convo, svc) => !!(doc.biz.rebook && +svc.every > 0 && convo.chatId && !convo.rebookOK && !convo.noRebook && !convo.rebookAsked);
+// next-visit reminders outside the EU/UK/CH need the client's own yes: Réza asks once, right after a booking of a service with a return period
+export const rebookOptIn = (doc) => !softOptIn(countryOf(doc.biz?.tz));
+export const askRebook = (doc, convo, svc) => !!(rebookOptIn(doc) && doc.biz.rebook && +svc.every > 0 && convo.chatId && !convo.rebookOK && !convo.noRebook && !convo.rebookAsked);
 export function applyDecision(doc, convo, res, { locale, source = "TG", chatId = null, bizConn = null }) {
   const T = tx(locale), notify = [];
   let reply = String(res.reply || "").trim();

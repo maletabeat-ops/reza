@@ -14,7 +14,7 @@ import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
-import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS, itemDur, dueRebooks, ownerOK, confirmAfter, confirmMiss, invitedTrialDays } from "./logic.js";
+import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS, itemDur, dueRebooks, ownerOK, confirmAfter, confirmMiss, invitedTrialDays, rebookOptIn } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
@@ -58,7 +58,7 @@ function meJson(user, row) {
     user: { ...user, admin: isAdmin(user.email) }, ver: row.ver,
     business: {
       slug: row.slug, sphere: row.sphere, locale: row.locale, published: row.published,
-      tgLinked: !!row.tg_owner_chat, tgCode: row.tg_code, botUsername: getBotUsername(),
+      tgLinked: !!row.tg_owner_chat, tgCode: row.tg_code, rebookOptIn: rebookOptIn(row.doc), botUsername: getBotUsername(),
       aiReady: aiConfigured(), telegramReady: tgConfigured(), igReady: igOpenFor(user.email), waReady: waOpenFor(user.email), wa: waOpenFor(user.email) ? waClientConfig() : null, publicUrl: PUBLIC_URL,
       plan: { ...planFor(row.doc), staff: activeStaff(row.doc).length, trialEnds: trialEnds(row.doc), trialDays: row.doc.trialDays || 21, locked: lockedDoc(row.doc, user.email), blocked: blockedDoc(row.doc, user.email), paid: !!row.doc.paidUntil && row.doc.paidUntil > Date.now(),
         billing: row.doc.billing ? { status: row.doc.billing.status || null, plan: row.doc.billing.plan || null, periodEnd: row.doc.billing.periodEnd || null, cancelAtEnd: !!row.doc.billing.cancelAtEnd, customer: !!row.doc.billing.customer } : null },
@@ -331,7 +331,11 @@ app.post("/api/convos/:id/manage", auth, async (c) => {
 // two or three free times for the same service, offered when a booking cannot take place
 const altSlots = (d, it, locale) => freeSlots(d, 7, { service: it.service, extras: it.extras || [] }).filter((x) => !(x.date === it.date && x.time === it.time)).slice(0, 3).map((x) => `${fmtDay(x.date, locale)} ${x.time}`).join(", ");
 async function tellClient(row, it, text) {
-  if (it.chatId) await sendText(it.chatId, text, it.bizConn || null).catch((e) => console.error("[tell]", e.message));
+  if (!it.chatId) return;
+  // Telegram Business: only within 24 h of the client's last message; otherwise the master gets the text to send herself
+  const fresh = !it.bizConn || Date.now() - (it.lastClientTs || 0) < 23 * 3600e3;
+  const res = fresh ? await sendText(it.chatId, text, it.bizConn || null).catch((e) => { console.error("[tell]", e.message); return null; }) : null;
+  if (!res?.ok && (it.bizConn || res)) await notifyOwner(row, [tx(row.locale).n_handoff(it.client || "", text)]).catch(() => {});
 }
 app.post("/api/items/:id/status", auth, async (c) => {
   const b = await c.req.json().catch(() => ({}));
@@ -344,7 +348,7 @@ app.post("/api/items/:id/status", auth, async (c) => {
     if (it.kind !== "booking" || it.example || it.source === "manual") return;
     msg = status === "confirmed" ? T.bk_ok(d.biz.name, fmtDay(it.date, row0.locale), it.time, [it.service, ...(it.extras || [])].join(" + ")) : T.bk_no(d.biz.name, fmtDay(it.date, row0.locale), it.time, altSlots(d, it, row0.locale));
     const conv = it.convo ? d.convos.find((x) => x.id === it.convo) : null;
-    if (conv) conv.msgs.push({ from: "bot", text: msg, ts: Date.now() });
+    if (conv) { conv.msgs.push({ from: "bot", text: msg, ts: Date.now() }); it0.lastClientTs = conv.lastClientTs; }
   });
   if (msg && it0) await tellClient(row0, it0, msg);
   return c.json({ doc, ver });
@@ -869,7 +873,7 @@ async function remindersOnce() {
           } else { it.status = "confirmed"; it.autoOK = true; msg = T.bk_ok(d.biz.name, fmtDay(it.date, r.locale), it.time, what); }
           const conv = it.convo ? d.convos.find((x) => x.id === it.convo) : null;
           if (conv) conv.msgs.push({ from: "bot", text: msg, ts: Date.now() });
-          if (it.chatId) todo.push(["TG", it.chatId, msg, it.bizConn || null]);
+          if (it.chatId) todo.push(["TG", it.chatId, msg, it.bizConn || null, it.client, conv?.lastClientTs]);
         }
       }
       // evening summary for the owner: tomorrow's visits, once a day between 20:00 and 23:00, only when there are some
@@ -883,7 +887,7 @@ async function remindersOnce() {
         if (it.kind !== "booking" || it.date !== tomorrow || it.reminded || it.status === "cancelled") continue;
         const text = tx(r.locale).remind(it.client, it.service, d.biz.name, it.time, d.biz.address);
         const conv = it.convo ? d.convos.find((c) => c.id === it.convo) : null;
-        if (it.chatId) { it.reminded = true; todo.push(["TG", it.chatId, text, it.bizConn || null]); }
+        if (it.chatId) { it.reminded = true; todo.push(["TG", it.chatId, text, it.bizConn || null, it.client, conv?.lastClientTs]); }
         else if (conv && conv.ch === "IG" && conv.igsid && Date.now() - (conv.lastClientTs || 0) < 23 * 3600e3) { it.reminded = true; todo.push(["IG", conv.igsid, text, r.id]); }
         else if (conv && conv.ch === "WA" && conv.waId && Date.now() - (conv.lastClientTs || 0) < 23 * 3600e3) { it.reminded = true; todo.push(["WA", conv.waId, text, r.id]); }
       }
@@ -894,14 +898,21 @@ async function remindersOnce() {
           const text = tx(r.locale).rebook(it.client, it.service, d.biz.name, sl);
           const conv = it.convo ? d.convos.find((c) => c.id === it.convo) : null;
           if (conv) conv.msgs.push({ from: "bot", text, ts: Date.now() });
-          todo.push(["TG", it.chatId, text, it.bizConn || null]);
+          todo.push(["TG", it.chatId, text, it.bizConn || null, it.client, conv?.lastClientTs]);
         }
       }
     });
     if (owner.length) await notifyOwner(r, owner, "book").catch((e) => console.error("[confirm]", e.message));
     if (digest) await notifyOwner(r, [digest]).catch((e) => console.error("[digest]", e.message));
-    for (const [kind, to, text, extra] of todo) {
-      if (kind === "TG") await sendText(to, text, extra);
+    for (const [kind, to, text, extra, who, lastTs] of todo) {
+      if (kind === "TG") {
+        // Telegram Business lets Réza write in the master's name only within 24 h of the client's last message;
+        // otherwise (or when Telegram refuses) the master gets the ready text to send herself, so nothing is lost
+        const fresh = !extra || Date.now() - (lastTs || 0) < 23 * 3600e3;
+        const res = fresh ? await sendText(to, text, extra) : null;
+        if (!res?.ok && (extra || res)) await notifyOwner(r, [tx(r.locale).n_handoff(who || "", text)]).catch(() => {});
+        sent++; continue;
+      }
       else if (kind === "WA") { const ph = await waPhoneForBusiness(extra); if (ph) await waSend(ph, to, text); }
       else { const igId = await igIdForBusiness(extra); if (igId) await igSend(igId, to, text); }
       sent++;

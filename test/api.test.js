@@ -1081,6 +1081,15 @@ test("next-visit reminder: once per visit, only when due and the client has not 
   doc.items.push({ id: "f", kind: "booking", status: "confirmed", service: "Mani", date: ago(21), chatId: 6, convo: "tg6" });
   doc.convos.push({ id: "tg6", chatId: 6, rebookOK: { ts: 1 }, noRebook: true });
   assert.deepEqual(dueRebooks(doc, today), [], "the client replied STOP");
+  // France (EU): past clients may be reminded without asking first, STOP still wins
+  const fr = { biz: { tz: "Europe/Paris", services: [{ name: "Mani", every: 3 }] }, items: [
+    { id: "p", kind: "booking", status: "confirmed", service: "Mani", date: ago(21), chatId: 8, convo: "tg8" },
+    { id: "q", kind: "booking", status: "confirmed", service: "Mani", date: ago(21), chatId: 9, convo: "tg9" },
+  ], convos: [{ id: "tg8", chatId: 8 }, { id: "tg9", chatId: 9, noRebook: true }] };
+  assert.deepEqual(dueRebooks(fr, today).map((x) => x.id), ["p"]);
+  const { askRebook } = await import("../src/logic.js");
+  assert.equal(askRebook({ biz: { tz: "Europe/Paris", rebook: { on: true } } }, { chatId: 1 }, { every: 3 }), false, "no question in the EU");
+  assert.equal(askRebook({ biz: { tz: "Asia/Tbilisi", rebook: { on: true } } }, { chatId: 1 }, { every: 3 }), true, "asked in Georgia");
 });
 
 test("first weeks: each step only when it fits what is really done; reports never show zeros", async () => {

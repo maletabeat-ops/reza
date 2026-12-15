@@ -36,3 +36,9 @@ export function localHint(country, eur) {
 
 // currencies a master can show service prices in
 export const CURRENCIES = ["€", "₽", "₸", "₾", "RSD", "֏", "сум"];
+
+// EU / EEA, UK and Switzerland: a business may remind its own past clients about the same kind of service
+// without asking first ("soft opt-in"), as long as every message offers an easy way to refuse (STOP).
+// Elsewhere (Georgia, Kazakhstan, …) Réza asks the client for a clear yes first.
+const SOFT_OPT_IN = new Set(["FR", "MC", "DE", "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "IS", "LI", "NO", "GB", "CH"]);
+export const softOptIn = (country) => SOFT_OPT_IN.has(country);
