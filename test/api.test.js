@@ -913,3 +913,12 @@ test("backup: the admin downloads the whole database; nobody else can", async ()
   await call("/api/auth/login", { method: "POST", body: { email: "wanda@test.dev", password: "secret1" } });
   assert.equal((await fetch(BASE + "/api/admin/backup", { headers: { cookie } })).status, 403);
 });
+
+test("help assistant answers a signed-in pro and refuses strangers", async () => {
+  const r = await call("/api/help/chat", { method: "POST", body: { text: "Comment connecter Telegram ?", history: [{ from: "me", text: "salut" }, { from: "ai", text: "Bonjour" }], page: "dashboard" } });
+  assert.equal(r.status, 200); assert.match(r.json.reply, /Telegram/);
+  const keep = cookie; cookie = "";
+  const anon = await call("/api/help/chat", { method: "POST", body: { text: "hi" } });
+  cookie = keep;
+  assert.equal(anon.status, 401);
+});

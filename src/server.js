@@ -25,6 +25,7 @@ import { countryOf, isBlockedCountry } from "./geo.js";
 import { CURRENCIES } from "./geo.js";
 import { stripeConfigured, checkoutUrl, portalUrl, syncPlan, cancelForBusiness, refreshTier, payingFriends, validWebhook, handleWebhook as handleStripeWebhook, stripeDiagnose, setCancelAtEnd, refreshFromStripe } from "./billing.js";
 import { googleConfigured, gmailAuthUrl, gmailConnect, gmailDisconnect, sendOutreachMail, migrateOutreach, outreachTick, outreachList, setCfg as setOutreachCfg, importContacts, markContact, deleteContact, trackOpen, trackClick, unsubscribe, markJoined, render as renderOutreach, getCfg as getOutreachCfg } from "./outreach.js";
+import { helpAnswer } from "./help.js";
 import { waConfigured, waVerifyToken, waClientConfig, connectWhatsApp, disconnectWhatsApp, waSend, waPhoneForBusiness, handleWaWebhook, migrateWhatsApp, waLog } from "./whatsapp.js";
 import { igConfigured, igVerifyToken, authorizeUrl, connectAccount, disconnectAccount, igSend, validSignature, handleWebhook as handleIgWebhook, refreshTokens, igIdForBusiness, migrateInstagram, igDiagnose, igLog } from "./instagram.js";
 
@@ -412,6 +413,19 @@ app.post("/api/public/masters/:slug/book", async (c) => {
 });
 
 // ---------- calendar subscription (Google / Apple / Outlook): a private .ics address ----------
+// in-app help assistant for the pro (explains the app; never talks to clients)
+app.post("/api/help/chat", auth, async (c) => {
+  const user = c.get("user");
+  if (tooMany("help:" + user.id, 40, 3600e3)) return bad(c, "rate_limited", 429);
+  const b = await c.req.json().catch(() => ({}));
+  const text = String(b.text || "").trim().slice(0, 800);
+  if (!text) return bad(c, "empty");
+  const history = (Array.isArray(b.history) ? b.history : []).slice(-10).filter((m) => m && typeof m.text === "string" && (m.from === "me" || m.from === "ai"));
+  const doc = c.get("biz").doc || {}, biz = doc.biz || {};
+  const out = await helpAnswer(history, text, { biz: String(biz.name || "").slice(0, 80), kind: String(biz.kind || "").slice(0, 80), services: (biz.services || []).length, tg: !!(doc.channels && doc.channels.telegram), page: String(b.page || "").slice(0, 30) });
+  if (!out.reply) return bad(c, out.error || "ai_error", 503);
+  return c.json({ reply: out.reply });
+});
 app.post("/api/calendar/link", auth, async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const row = await updateDoc(c.get("biz").id, (d) => { if (!d.calToken || b.reset) d.calToken = crypto.randomBytes(18).toString("hex"); });

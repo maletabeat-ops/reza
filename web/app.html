@@ -690,6 +690,16 @@ svg rect[data-tip].on{fill:color-mix(in srgb,var(--accent) 14%,transparent)!impo
 .ob-step.done{color:var(--muted);background:var(--surface-2);border-color:transparent;text-decoration:line-through;text-decoration-color:var(--line-2)}
 .ob-step.done .ck{border:0;background:var(--ok);color:#fff}
 .ob-step.done .ck .svg{width:12px;height:12px;stroke-width:3}
+.hp{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));width:min(390px,calc(100vw - 32px));height:min(600px,calc(100dvh - 32px));z-index:90;background:var(--surface);border:1px solid var(--line-2);border-radius:22px;box-shadow:0 30px 80px -20px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden;animation:slidein .3s var(--ease)}
+.hp-h{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 18px;border-bottom:1px solid var(--line)}.hp-h b{flex:1;font-size:15px}
+.hp-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.hp-m{max-width:88%;padding:10px 13px;border-radius:16px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.hp-m.ai{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:6px}
+.hp-m.me{align-self:flex-end;background:var(--grad);color:#fff;border-bottom-right-radius:6px}
+.hp-q{display:grid;gap:6px;margin-top:4px}.hp-q button{text-align:left;padding:9px 12px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface);font-size:13.5px;font-weight:650}.hp-q button:hover{border-color:var(--accent);color:var(--accent)}
+.hp-f{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}.hp-f input{flex:1;min-width:0;border:1px solid var(--line-2);border-radius:12px;padding:0 12px;height:40px;background:var(--surface);color:var(--text);outline:none}.hp-f input:focus{border-color:var(--accent)}
+.help-btn{color:var(--accent)}
+@media (max-width:640px){.hp{inset:0;width:auto;height:auto;border-radius:0;padding-top:env(safe-area-inset-top,0px)}}
 .chan-note{display:flex;gap:14px;align-items:center;padding:14px 18px;flex-wrap:wrap}.chan-note>div{flex:1;min-width:220px}.chan-note b{font-size:14.5px}.chan-note p{font-size:13.5px;margin-top:2px}
 .cn-ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#2AABEE,#229ED9);flex:none}
 .ob-step.is-soon{opacity:.55;cursor:default;font-weight:600}.ob-step.is-soon:hover{border-color:var(--line-2);transform:none}.ob-step.is-soon .ck{border-style:solid}.ob-step.is-soon .ck .svg{width:12px;height:12px}
@@ -1236,7 +1246,7 @@ ru:{
  st_ai:"ИИ отвечает",st_waiting:"Ждёт вас",st_human:"Вы ведёте",st_personal:"Личное · ИИ молчит",st_done:"Решено ИИ",
  takeover:"Перехватить",give_back:"Вернуть ИИ",typing:"ИИ печатает",
  ph_client:"Напишите как клиент…",ph_owner:"Ваш ответ клиенту…",as_client:"Я клиент",as_owner:"Я владелец",
- cn_t:"Сейчас работает Telegram и ваша страница записи",cn_p:"Instagram и WhatsApp на проверке у Meta и откроются очень скоро: мы сразу сообщим.",cn_btn:"Подключить Telegram",b_wait:"Клиент ждёт вашего ответа: ИИ передал вам этот вопрос",b_ai:"ИИ отвечает этому клиенту автоматически",b_sug:"Режим подсказки: ИИ готовит черновик, отправляете вы",b_human:"Вы ведёте диалог. ИИ на паузе в этом чате",b_personal:"Личный контакт. ИИ никогда не отвечает в этом чате",b_paused:"ИИ на паузе для всех чатов",
+ hp_t:"Помощник Réza",hp_hi:"Здравствуйте! Я помогу разобраться с Réza: где что находится, как подключить Telegram, настроить цены и записи. Спросите что угодно.",hp_q:["Как подключить Telegram?","Как ИИ узнаёт мои цены и время?","Что значит «Ждёт вас»?","Как дать клиентам ссылку на запись?"],hp_ph:"Ваш вопрос…",hp_err:"Не получилось ответить. Попробуйте ещё раз через минуту.",cn_t:"Сейчас работает Telegram и ваша страница записи",cn_p:"Instagram и WhatsApp на проверке у Meta и откроются очень скоро: мы сразу сообщим.",cn_btn:"Подключить Telegram",b_wait:"Клиент ждёт вашего ответа: ИИ передал вам этот вопрос",b_ai:"ИИ отвечает этому клиенту автоматически",b_sug:"Режим подсказки: ИИ готовит черновик, отправляете вы",b_human:"Вы ведёте диалог. ИИ на паузе в этом чате",b_personal:"Личный контакт. ИИ никогда не отвечает в этом чате",b_paused:"ИИ на паузе для всех чатов",
  ai_tag:"ИИ · Réza",you:"Вы",delivered:"доставлено",
  note_handoff:"ИИ передал вопрос вам: он не уверен в ответе",note_personal:"Личное сообщение. ИИ не ответил, вы получили уведомление",note_takeover:"Вы перехватили диалог. ИИ на паузе",note_giveback:"ИИ снова отвечает в этом чате",note_offhours:"Сейчас рабочее время: по вашим настройкам отвечаете вы",note_paused:"ИИ на паузе, сообщение ждёт вас",
  i_client:"Клиент",i_channel:"Канал",i_phone:"Телефон",i_first:"Первый контакт",i_visits:"Визитов",i_spent:"Потрачено",i_sum:"Кратко от ИИ",i_log:"Что делает ИИ",i_time:"Перемотка времени",i_linked:"Связано",i_reset:"Начать тест заново",
@@ -1317,7 +1327,7 @@ fr:{
  st_ai:"L'IA répond",st_waiting:"Vous attend",st_human:"Vous gérez",st_personal:"Perso · l'IA se tait",st_done:"Réglé par l'IA",
  takeover:"Prendre la main",give_back:"Rendre à l'IA",typing:"L'IA écrit",
  ph_client:"Écrivez comme un client…",ph_owner:"Votre réponse au client…",as_client:"Je suis le client",as_owner:"Je suis le patron",
- cn_t:"Telegram et votre page de réservation fonctionnent déjà",cn_p:"Instagram et WhatsApp sont en cours de validation chez Meta et arrivent très bientôt : nous vous préviendrons.",cn_btn:"Connecter Telegram",b_wait:"La cliente attend votre réponse : l'IA vous a passé la main",b_ai:"L'IA répond automatiquement à ce client",b_sug:"Mode suggestion : l'IA prépare, vous envoyez",b_human:"Vous gérez la conversation. L'IA est en pause ici",b_personal:"Contact personnel. L'IA ne répond jamais ici",b_paused:"L'IA est en pause pour toutes les conversations",
+ hp_t:"Aide Réza",hp_hi:"Bonjour ! Je vous aide à prendre Réza en main : où trouver quoi, connecter Telegram, régler vos prix et vos rendez-vous. Posez votre question.",hp_q:["Comment connecter Telegram ?","Comment l'IA connaît mes prix et horaires ?","Que veut dire « Vous attend » ?","Comment donner mon lien de réservation ?"],hp_ph:"Votre question…",hp_err:"Je n'ai pas pu répondre. Réessayez dans une minute.",cn_t:"Telegram et votre page de réservation fonctionnent déjà",cn_p:"Instagram et WhatsApp sont en cours de validation chez Meta et arrivent très bientôt : nous vous préviendrons.",cn_btn:"Connecter Telegram",b_wait:"La cliente attend votre réponse : l'IA vous a passé la main",b_ai:"L'IA répond automatiquement à ce client",b_sug:"Mode suggestion : l'IA prépare, vous envoyez",b_human:"Vous gérez la conversation. L'IA est en pause ici",b_personal:"Contact personnel. L'IA ne répond jamais ici",b_paused:"L'IA est en pause pour toutes les conversations",
  ai_tag:"IA · Réza",you:"Vous",delivered:"distribué",
  note_handoff:"L'IA vous a transmis la question : elle n'est pas sûre de la réponse",note_personal:"Message personnel. L'IA n'a pas répondu, vous avez été prévenu",note_takeover:"Vous avez pris la main. L'IA est en pause",note_giveback:"L'IA répond de nouveau ici",note_offhours:"Heures d'ouverture : d'après vos réglages, c'est vous qui répondez",note_paused:"L'IA est en pause, le message vous attend",
  i_client:"Client",i_channel:"Canal",i_phone:"Téléphone",i_first:"Premier contact",i_visits:"Visites",i_spent:"Dépensé",i_sum:"Résumé de l'IA",i_log:"Ce que fait l'IA",i_time:"Avance rapide",i_linked:"Lié",i_reset:"Recommencer le test",
@@ -1398,7 +1408,7 @@ de:{
  st_ai:"KI antwortet",st_waiting:"Wartet auf Sie",st_human:"Sie führen",st_personal:"Privat · KI schweigt",st_done:"Von KI gelöst",
  takeover:"Übernehmen",give_back:"An KI zurückgeben",typing:"KI schreibt",
  ph_client:"Schreiben Sie als Kunde…",ph_owner:"Ihre Antwort an den Kunden…",as_client:"Ich bin Kunde",as_owner:"Ich bin Inhaber",
- cn_t:"Telegram und Ihre Buchungsseite laufen bereits",cn_p:"Instagram und WhatsApp werden gerade von Meta geprüft und kommen sehr bald: wir sagen Ihnen Bescheid.",cn_btn:"Telegram verbinden",b_wait:"Die Kundin wartet auf Ihre Antwort: die KI hat an Sie übergeben",b_ai:"Die KI antwortet diesem Kunden automatisch",b_sug:"Vorschlagsmodus: die KI schreibt, Sie senden",b_human:"Sie führen das Gespräch. Die KI pausiert hier",b_personal:"Privater Kontakt. Die KI antwortet hier nie",b_paused:"Die KI pausiert für alle Chats",
+ hp_t:"Réza-Hilfe",hp_hi:"Hallo! Ich helfe Ihnen mit Réza: wo was ist, Telegram verbinden, Preise und Termine einrichten. Fragen Sie einfach.",hp_q:["Wie verbinde ich Telegram?","Woher kennt die KI meine Preise und Zeiten?","Was bedeutet „Wartet auf Sie“?","Wie teile ich meinen Buchungslink?"],hp_ph:"Ihre Frage…",hp_err:"Das hat nicht geklappt. Bitte in einer Minute erneut versuchen.",cn_t:"Telegram und Ihre Buchungsseite laufen bereits",cn_p:"Instagram und WhatsApp werden gerade von Meta geprüft und kommen sehr bald: wir sagen Ihnen Bescheid.",cn_btn:"Telegram verbinden",b_wait:"Die Kundin wartet auf Ihre Antwort: die KI hat an Sie übergeben",b_ai:"Die KI antwortet diesem Kunden automatisch",b_sug:"Vorschlagsmodus: die KI schreibt, Sie senden",b_human:"Sie führen das Gespräch. Die KI pausiert hier",b_personal:"Privater Kontakt. Die KI antwortet hier nie",b_paused:"Die KI pausiert für alle Chats",
  ai_tag:"KI · Réza",you:"Sie",delivered:"zugestellt",
  note_handoff:"Die KI hat die Frage an Sie übergeben: sie ist sich nicht sicher",note_personal:"Private Nachricht. Die KI hat nicht geantwortet, Sie wurden benachrichtigt",note_takeover:"Sie haben übernommen. Die KI pausiert",note_giveback:"Die KI antwortet hier wieder",note_offhours:"Öffnungszeit: laut Ihren Einstellungen antworten Sie selbst",note_paused:"Die KI pausiert, die Nachricht wartet auf Sie",
  i_client:"Kunde",i_channel:"Kanal",i_phone:"Telefon",i_first:"Erster Kontakt",i_visits:"Besuche",i_spent:"Ausgegeben",i_sum:"Zusammenfassung der KI",i_log:"Was die KI macht",i_time:"Zeitsprung",i_linked:"Verknüpft",i_reset:"Test neu starten",
@@ -1479,7 +1489,7 @@ en:{
  st_ai:"AI replies",st_waiting:"Waiting for you",st_human:"You're handling it",st_personal:"Personal · AI stays quiet",st_done:"Solved by AI",
  takeover:"Take over",give_back:"Hand back to AI",typing:"The AI is typing",
  ph_client:"Write like a client…",ph_owner:"Your reply to the client…",as_client:"I'm the client",as_owner:"I'm the owner",
- cn_t:"Telegram and your booking page work today",cn_p:"Instagram and WhatsApp are under review at Meta and coming very soon: we will let you know.",cn_btn:"Connect Telegram",b_wait:"The client is waiting for your reply: the AI handed this one to you",b_ai:"The AI replies to this client automatically",b_sug:"Suggestion mode: the AI drafts, you send",b_human:"You're handling the conversation. The AI is paused here",b_personal:"Personal contact. The AI never replies here",b_paused:"The AI is paused for all conversations",
+ hp_t:"Réza help",hp_hi:"Hi! I can help you find your way around Réza: connecting Telegram, setting prices and bookings, and more. Ask anything.",hp_q:["How do I connect Telegram?","How does the AI know my prices and hours?","What does “Waiting for you” mean?","How do I share my booking link?"],hp_ph:"Your question…",hp_err:"I couldn't answer. Please try again in a minute.",cn_t:"Telegram and your booking page work today",cn_p:"Instagram and WhatsApp are under review at Meta and coming very soon: we will let you know.",cn_btn:"Connect Telegram",b_wait:"The client is waiting for your reply: the AI handed this one to you",b_ai:"The AI replies to this client automatically",b_sug:"Suggestion mode: the AI drafts, you send",b_human:"You're handling the conversation. The AI is paused here",b_personal:"Personal contact. The AI never replies here",b_paused:"The AI is paused for all conversations",
  ai_tag:"AI · Réza",you:"You",delivered:"delivered",
  note_handoff:"The AI passed the question to you: it isn't sure of the answer",note_personal:"Personal message. The AI didn't reply, you've been notified",note_takeover:"You took over. The AI is paused",note_giveback:"The AI replies here again",note_offhours:"Opening hours: according to your settings, you reply yourself",note_paused:"The AI is paused, the message is waiting for you",
  i_client:"Client",i_channel:"Channel",i_phone:"Phone",i_first:"First contact",i_visits:"Visits",i_spent:"Spent",i_sum:"AI summary",i_log:"What the AI does",i_time:"Fast forward",i_linked:"Linked",i_reset:"Restart the test",
@@ -1824,6 +1834,7 @@ function renderShell(){
       <header class="topbar" id="topbar">
         <div class="crumb">${indBadge()}<small>${esc(st.biz.name)}</small><span class="muted">/</span><b>${esc(title)}</b></div>
         <button class="search" data-act="cmd">${ic("search","sm")}<span>${t("search_ph")}</span><kbd>⌘K</kbd></button>
+        <button class="icon-btn help-btn" data-act="help" aria-label="${esc(t("hp_t"))}" title="${esc(t("hp_t"))}">${ic("ai")}</button>
         <div style="position:relative">
           <button class="icon-btn" data-act="notif" aria-label="${esc(t("notif"))}">${ic("bell")}${unreadAlerts()?`<span class="dot-count">${unreadAlerts()}</span>`:""}</button>
           ${ui.notifOpen ? notifPop() : ""}
@@ -1832,7 +1843,7 @@ function renderShell(){
       </header>
       <header class="mtop">
         ${logoSVG(24)}<b>${esc(route==="inbox" && ui.pane==="thread" ? t("n_inbox") : title)}</b>
-        <button class="icon-btn" data-act="cmd" aria-label="search">${ic("search")}</button>
+        <button class="icon-btn" data-act="cmd" aria-label="search">${ic("search")}</button><button class="icon-btn help-btn" data-act="help" aria-label="${esc(t("hp_t"))}" title="${esc(t("hp_t"))}">${ic("ai")}</button>
         <div style="position:relative"><button class="icon-btn" data-act="notif" aria-label="${esc(t("notif"))}">${ic("bell")}${unreadAlerts()?`<span class="dot-count">${unreadAlerts()}</span>`:""}</button>${ui.notifOpen ? notifPop() : ""}</div>
       </header>
       <main class="content" id="content"></main>
@@ -4587,6 +4598,40 @@ document.addEventListener("pointerup", e => {
   return e.clientX < innerWidth * 0.33 ? ACT.ixPrev() : ACT.ixNext();
 });
 document.addEventListener("pointercancel", () => { if(IX.stage === 1 && IX.down){ IX.down = 0; ixRun(); } });
+
+
+/* =====================================================================
+   Help assistant: answers the pro's questions about the app (not their clients)
+   ===================================================================== */
+const HELP = {open:false, msgs:[], busy:false};
+function helpPaint(){
+  let box = $("#helpBox");
+  if(!HELP.open){ box?.remove(); return; }
+  if(!box){ document.body.insertAdjacentHTML("beforeend", `<div id="helpBox" class="hp" role="dialog" aria-label="${esc(t("hp_t"))}"></div>`); box = $("#helpBox"); }
+  const keep = $("#hpIn")?.value || "";
+  const bub = (m) => `<div class="hp-m ${m.from}">${esc(m.text)}</div>`;
+  box.innerHTML = `<div class="hp-h"><span class="orb" style="width:9px;height:9px"></span><b>${t("hp_t")}</b><button class="icon-btn" data-act="helpClose" aria-label="close">${ic("x")}</button></div>
+    <div class="hp-msgs" id="hpMsgs"><div class="hp-m ai">${esc(t("hp_hi"))}</div>${HELP.msgs.map(bub).join("")}${HELP.busy ? `<div class="hp-m ai hp-typing"><span class="tdots"><i></i><i></i><i></i></span></div>` : ""}
+      ${HELP.msgs.length ? "" : `<div class="hp-q">${t("hp_q").map((q,i) => `<button data-act="helpQ" data-i="${i}">${esc(q)}</button>`).join("")}</div>`}</div>
+    <form class="hp-f" id="hpForm"><input id="hpIn" placeholder="${esc(t("hp_ph"))}" autocomplete="off" maxlength="800"><button class="send" type="submit" aria-label="send" ${HELP.busy?"disabled":""}>${ic("send")}</button></form>`;
+  const inp = $("#hpIn"); inp.value = keep; const m = $("#hpMsgs"); m.scrollTop = m.scrollHeight;
+  if(matchMedia("(hover:hover)").matches) inp.focus();
+}
+async function helpSend(text){
+  text = String(text || "").trim(); if(!text || HELP.busy) return;
+  const history = HELP.msgs.slice(-10);
+  HELP.msgs.push({from:"me", text}); HELP.busy = true; if($("#hpIn")) $("#hpIn").value = ""; helpPaint();
+  try{ const r = await api("/api/help/chat", {method:"POST", body:{text, history, page: route}}); HELP.msgs.push({from:"ai", text: r.reply}); }
+  catch(e){ HELP.msgs.push({from:"ai", text: t("hp_err")}); }
+  HELP.busy = false; helpPaint();
+}
+Object.assign(ACT, {
+  help(){ HELP.open = !HELP.open; helpPaint(); },
+  helpClose(){ HELP.open = false; helpPaint(); },
+  helpQ(el){ helpSend(t("hp_q")[+el.dataset.i]); },
+});
+document.addEventListener("submit", e => { if(e.target.id !== "hpForm") return; e.preventDefault(); helpSend($("#hpIn").value); });
+document.addEventListener("keydown", e => { if(e.key === "Escape" && HELP.open){ HELP.open = false; helpPaint(); } });
 
 
 /* =====================================================================
