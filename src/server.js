@@ -459,10 +459,14 @@ app.get("/cal/:file", async (c) => {
 });
 
 // ---------- Telegram ----------
-const chatQueues = new Map();
+const chatQueues = new Map(), tgSeen = new Set();
 app.post("/api/telegram", async (c) => {
   if (tgConfigured() && c.req.header("x-telegram-bot-api-secret-token") !== WEBHOOK_SECRET) return c.text("forbidden", 403);
   const update = await c.req.json().catch(() => null);
+  if (update && update.update_id != null) { // Telegram re-sends an update when it is not sure we got it: handle each one once
+    if (tgSeen.has(update.update_id)) return c.json({ ok: true });
+    tgSeen.add(update.update_id); if (tgSeen.size > 5000) tgSeen.delete(tgSeen.values().next().value);
+  }
   if (update) {
     // answer Telegram at once, but handle each chat's messages strictly in order
     const key = update.message?.chat?.id ?? update.business_message?.chat?.id ?? update.business_connection?.user_chat_id ?? "x";

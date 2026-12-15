@@ -31,7 +31,15 @@ export const isSalon = (doc) => activeStaff(doc).length > 0;
 const canDo = (s, service) => !service || !s.services?.length || s.services.includes(service);
 const worksOn = (s, dow) => !(s.off || []).includes(dow);
 // A booking without a master (made before the team existed) blocks the whole time slot.
-const busy = (doc, date, time, staffId) => doc.items.some((b) => b.kind === "booking" && b.status !== "cancelled" && b.date === date && b.time === time && (!staffId || !b.staff || b.staff === staffId));
+// Service length in minutes (60 when unknown). A booking occupies [start, start + length).
+const DEF_DUR = 60;
+export const durOf = (doc, name) => { const s = (doc.biz.services || []).find((x) => x.name === name); return Math.max(15, Math.min(600, Math.round(+(s && s.duration) || DEF_DUR))); };
+const minDur = (doc) => (doc.biz.services || []).length ? Math.min(...doc.biz.services.map((x) => durOf(doc, x.name))) : DEF_DUR; // a generic free slot fits at least the shortest service
+const busy = (doc, date, time, staffId, dur = DEF_DUR) => {
+  const a = toMin(time), z = a + dur;
+  return doc.items.some((b) => b.kind === "booking" && b.status !== "cancelled" && b.date === date && (!staffId || !b.staff || b.staff === staffId)
+    && toMin(b.time) < z && a < toMin(b.time) + durOf(doc, b.service)); // the two visits overlap
+};
 export const findStaff = (doc, name) => {
   const n = String(name || "").trim().toLowerCase(); if (!n) return null;
   const list = activeStaff(doc);
@@ -44,11 +52,12 @@ export function freeSlots(doc, days = 7, opts = {}) {
   for (let i = 0; i < days; i++) {
     const date = addDaysIso(now.date, i), dow = dowOf(date), h = (doc.biz.hours || {})[dow];
     if (!h) continue;
-    for (let m = toMin(h[0]); m + 60 <= toMin(h[1]); m += 60) {
+    const dur = opts.service ? durOf(doc, opts.service) : minDur(doc); // the whole visit must fit before closing and not overlap another one
+    for (let m = toMin(h[0]); m + dur <= toMin(h[1]); m += 60) {
       const time = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
       if (i === 0 && m <= now.min + 60) continue;
-      if (!team.length) { if (!busy(doc, date, time)) res.push({ date, time }); continue; }
-      const staff = team.filter((s) => (!opts.staff || s.id === opts.staff) && canDo(s, opts.service) && worksOn(s, dow) && !busy(doc, date, time, s.id)).map((s) => s.id);
+      if (!team.length) { if (!busy(doc, date, time, null, dur)) res.push({ date, time }); continue; }
+      const staff = team.filter((s) => (!opts.staff || s.id === opts.staff) && canDo(s, opts.service) && worksOn(s, dow) && !busy(doc, date, time, s.id, dur)).map((s) => s.id);
       if (staff.length) res.push({ date, time, staff });
     }
   }

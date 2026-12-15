@@ -119,7 +119,8 @@ const call = async (path, { method = "GET", body, headers = {} } = {}) => {
   let json = null; try { json = await r.json(); } catch {}
   return { status: r.status, json };
 };
-const tgUpdate = (chatId, text) => call("/api/telegram", { method: "POST", body: { update_id: Date.now(), message: { message_id: 1, date: 0, chat: { id: chatId, type: "private" }, from: { id: chatId, first_name: "Anna" }, text } } });
+let UPD = Date.now();
+const tgUpdate = (chatId, text) => call("/api/telegram", { method: "POST", body: { update_id: ++UPD, message: { message_id: 1, date: 0, chat: { id: chatId, type: "private" }, from: { id: chatId, first_name: "Anna" }, text } } });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const doc = {
@@ -315,7 +316,7 @@ test("Telegram: while the owner handles the chat, the AI stays silent", async ()
 });
 
 test("Telegram Business: AI answers in the owner's own account, owner takeover pauses it", async () => {
-  const send = (update) => call("/api/telegram", { method: "POST", body: { update_id: Date.now(), ...update } });
+  const send = (update) => call("/api/telegram", { method: "POST", body: { update_id: ++UPD, ...update } });
   await tgUpdate(900, `/start pro_${tgCode}`); // owner links notifications
   await send({ business_connection: { id: "bc1", user: { id: 900, first_name: "Owner" }, user_chat_id: 900, date: 0, rights: { can_reply: true }, is_enabled: true } });
   await wait(300);
@@ -921,4 +922,20 @@ test("help assistant answers a signed-in pro and refuses strangers", async () =>
   const anon = await call("/api/help/chat", { method: "POST", body: { text: "hi" } });
   cookie = keep;
   assert.equal(anon.status, 401);
+});
+
+test("a long service blocks the following hours, a short one does not", async () => {
+  const { freeSlots } = await import("../src/logic.js");
+  const hours = Object.fromEntries([0,1,2,3,4,5,6].map((d) => [d, ["09:00", "19:00"]]));
+  const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const doc = { biz: { tz: "UTC", hours, services: [{ name: "Long", price: 80, duration: 150 }, { name: "Short", price: 20, duration: 30 }] }, team: { kind: "solo", staff: [] },
+    items: [{ kind: "booking", status: "new", date: tomorrow, time: "10:00", service: "Long" }] };
+  const times = freeSlots(doc, 3).filter((x) => x.date === tomorrow).map((x) => x.time);
+  assert.ok(!times.includes("10:00") && !times.includes("11:00") && !times.includes("12:00"), times.join(","));
+  assert.ok(times.includes("13:00") && times.includes("09:00"), times.join(","));
+  const forLong = freeSlots(doc, 3, { service: "Long" }).filter((x) => x.date === tomorrow).map((x) => x.time);
+  assert.ok(!forLong.includes("17:00") && forLong.includes("16:00"), forLong.join(","));
+  doc.items[0].service = "Short";
+  const t2 = freeSlots(doc, 3).filter((x) => x.date === tomorrow).map((x) => x.time);
+  assert.ok(!t2.includes("10:00") && t2.includes("11:00"), t2.join(","));
 });
