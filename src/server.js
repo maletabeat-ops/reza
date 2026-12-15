@@ -819,12 +819,18 @@ async function runReminders() {
   } finally { remindersBusy = false; }
 }
 async function remindersOnce() {
-  const rows = await q(`select id, locale from businesses where sphere = 'beauty'`);
+  const rows = await q(`select id, locale, tg_owner_chat from businesses where sphere = 'beauty'`);
   let sent = 0;
   for (const r of rows) {
-    const todo = [];
+    const todo = []; let digest = null;
     await updateDoc(r.id, (d) => {
       const now = localNow(d.biz.tz || "Europe/Moscow"), tomorrow = addDaysIso(now.date, 1);
+      // evening summary for the owner: tomorrow's visits, once a day between 20:00 and 23:00, only when there are some
+      if (d.biz.digest !== false && now.min >= 20 * 60 && now.min < 23 * 60 && d.digestFor !== tomorrow) {
+        d.digestFor = tomorrow;
+        const list = d.items.filter((i) => i.kind === "booking" && !i.example && i.status !== "cancelled" && i.date === tomorrow).sort((a, b) => a.time.localeCompare(b.time));
+        if (list.length) digest = tx(r.locale).digest(fmtDay(tomorrow, r.locale), list.length, list.map((i) => `${i.time} ${i.client} — ${[i.service, ...(i.extras || [])].join(" + ")}${i.staffName ? ` · ${i.staffName}` : ""}${i.status === "new" ? " 🆕" : ""}`).join("\n"));
+      }
       if (now.min < 10 * 60) return; // send reminders from 10:00 local time
       for (const it of d.items) {
         if (it.kind !== "booking" || it.date !== tomorrow || it.reminded || it.status === "cancelled") continue;
@@ -845,6 +851,7 @@ async function remindersOnce() {
         }
       }
     });
+    if (digest) await notifyOwner(r, [digest]).catch((e) => console.error("[digest]", e.message));
     for (const [kind, to, text, extra] of todo) {
       if (kind === "TG") await sendText(to, text, extra);
       else if (kind === "WA") { const ph = await waPhoneForBusiness(extra); if (ph) await waSend(ph, to, text); }
