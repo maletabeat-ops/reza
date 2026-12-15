@@ -100,6 +100,11 @@ export const PLANS = [
   { id: "salon", max: 15, eur: 99, rub: 7900 },
 ];
 export const TRIAL_DAYS = 21;
+// Launch promo: until the end of February 2027 an invitation is worth a month on both sides (instead of 3 weeks / 4 weeks)
+export const PROMO_UNTIL = Date.UTC(2027, 2, 1);
+export const promoOn = (now = Date.now()) => now < PROMO_UNTIL;
+export const refBonusDays = () => (promoOn() ? 30 : 21);
+export const invitedTrialDays = () => (promoOn() ? 30 : 28);
 // end of the free period: 3 weeks, 4 for an invited master, +3 weeks when a friend starts using Réza
 export const trialEnds = (doc) => (doc.trialStart || Date.now()) + (doc.trialDays || TRIAL_DAYS) * 864e5;
 const planBySize = (doc) => { const n = Math.max(1, activeStaff(doc).length); return PLANS.find((p) => n <= p.max) || PLANS[PLANS.length - 1]; };

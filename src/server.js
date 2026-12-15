@@ -13,7 +13,7 @@ import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
 import { mergeDoc, cleanTeam } from "./merge.js";
-import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS, itemDur, dueRebooks, ownerOK } from "./logic.js";
+import { buildSystem, applyDecision, depositOf, freeSlots, slotFree, localNow, addDaysIso, TZ_DEFAULT, uid, activeStaff, findStaff, planFor, pricingFor, pricingForCountry, trialEnds, TRIAL_DAYS, itemDur, dueRebooks, ownerOK, invitedTrialDays } from "./logic.js";
 import { decide, importPrices, aiConfigured } from "./ai.js";
 import { handleUpdate, setupTelegram, sendText, notifyOwner, getBotUsername, tgConfigured, WEBHOOK_SECRET, handleClientMessage } from "./telegram.js";
 import { tx, fmtDay } from "./i18n.js";
@@ -107,7 +107,7 @@ app.post("/api/auth/signup", async (c) => {
   const ref = String(body.data.ref || "").trim().slice(0, 20);
   if (ref) {
     const inviter = (await q(`select id from businesses where doc->>'refCode' = $1 limit 1`, [ref]))[0];
-    if (inviter) { doc.referredBy = inviter.id; doc.trialDays = 28; }
+    if (inviter) { doc.referredBy = inviter.id; doc.trialDays = invitedTrialDays(); }
   }
   delete doc.paidUntil;
   let slug = slugify(doc.biz.name || name);

@@ -661,7 +661,8 @@ test("referral: the invited master gets 4 weeks, the inviter +3 weeks when she s
   const inviterCookie = cookie; cookie = "";
   const zoe = (await call("/api/auth/signup", { method: "POST", body: { name: "Zoe", email: "invited@test.fr", password: "secret1", sphere: "beauty", locale: "fr", ref: r.code, doc: { ...doc, biz: { ...doc.biz, tz: "Europe/Paris" } } } })).json;
   const me = (await call("/api/me")).json;
-  assert.ok(me.business.plan.trialEnds - Date.now() > 27 * 864e5 && me.business.plan.trialEnds - Date.now() < 29 * 864e5, "invited: four free weeks");
+  const { invitedTrialDays } = await import("../src/logic.js"), inv = invitedTrialDays(); // 30 during the launch offer, then 28
+  assert.ok(me.business.plan.trialEnds - Date.now() > (inv - 1) * 864e5 && me.business.plan.trialEnds - Date.now() < (inv + 1) * 864e5, "invited: four free weeks (a month during the launch offer)");
   assert.equal(me.business.plan.locked, false);
   // her first real client gets an answer → the inviter earns three weeks
   await tgUpdate(7001, `/start ${zoe.business.slug}`); await tgUpdate(7001, "bonjour");

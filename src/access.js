@@ -1,7 +1,7 @@
 // Is the business allowed to use the AI right now? Free trial (3 weeks), then a paid subscription.
 // Never paused: the owner of Réza (ADMIN_EMAILS) and regions where payments are off (free pilot).
 import { q, updateDoc } from "./db.js";
-import { pricingFor, trialEnds } from "./logic.js";
+import { pricingFor, trialEnds, refBonusDays } from "./logic.js";
 import { countryOf, isBlockedCountry } from "./geo.js";
 import { isAdmin } from "./admin.js";
 
@@ -33,7 +33,7 @@ export async function rewardActivation(businessId) {
     if (!paying) {
       // if the trial is already over, the three weeks start again from today
       const end = trialEnds(d), base = Math.max(end, Date.now());
-      d.trialDays = Math.round((base + 21 * 864e5 - (d.trialStart || Date.now())) / 864e5);
+      d.trialDays = Math.round((base + refBonusDays() * 864e5 - (d.trialStart || Date.now())) / 864e5);
     }
   });
 }
