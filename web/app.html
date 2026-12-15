@@ -700,6 +700,8 @@ svg rect[data-tip].on{fill:color-mix(in srgb,var(--accent) 14%,transparent)!impo
 .hp-f{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}.hp-f input{flex:1;min-width:0;border:1px solid var(--line-2);border-radius:12px;padding:0 12px;height:40px;background:var(--surface);color:var(--text);outline:none}.hp-f input:focus{border-color:var(--accent)}
 .help-btn{color:var(--accent)}
 @media (max-width:640px){.hp{inset:0;width:auto;height:auto;border-radius:0;padding-top:env(safe-area-inset-top,0px)}}
+.mb-form{padding:0}.mb-body{display:grid;gap:12px;padding:4px 20px 16px}.mb-body label{display:grid;gap:6px;font-size:13px;font-weight:650;color:var(--text-2)}
+.mb-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mb-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line)}
 .chan-note{display:flex;gap:14px;align-items:center;padding:14px 18px;flex-wrap:wrap}.chan-note>div{flex:1;min-width:220px}.chan-note b{font-size:14.5px}.chan-note p{font-size:13.5px;margin-top:2px}
 .cn-ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#2AABEE,#229ED9);flex:none}
 .ob-step.is-soon{opacity:.55;cursor:default;font-weight:600}.ob-step.is-soon:hover{border-color:var(--line-2);transform:none}.ob-step.is-soon .ck{border-style:solid}.ob-step.is-soon .ck .svg{width:12px;height:12px}
@@ -1246,7 +1248,7 @@ ru:{
  st_ai:"ИИ отвечает",st_waiting:"Ждёт вас",st_human:"Вы ведёте",st_personal:"Личное · ИИ молчит",st_done:"Решено ИИ",
  takeover:"Перехватить",give_back:"Вернуть ИИ",typing:"ИИ печатает",
  ph_client:"Напишите как клиент…",ph_owner:"Ваш ответ клиенту…",as_client:"Я клиент",as_owner:"Я владелец",
- hp_t:"Помощник Réza",hp_hi:"Здравствуйте! Я помогу разобраться с Réza: где что находится, как подключить Telegram, настроить цены и записи. Спросите что угодно.",hp_q:["Как подключить Telegram?","Как ИИ узнаёт мои цены и время?","Что значит «Ждёт вас»?","Как дать клиентам ссылку на запись?"],hp_ph:"Ваш вопрос…",hp_err:"Не получилось ответить. Попробуйте ещё раз через минуту.",cn_t:"Сейчас работает Telegram и ваша страница записи",cn_p:"Instagram и WhatsApp на проверке у Meta и откроются очень скоро: мы сразу сообщим.",cn_btn:"Подключить Telegram",b_wait:"Клиент ждёт вашего ответа: ИИ передал вам этот вопрос",b_ai:"ИИ отвечает этому клиенту автоматически",b_sug:"Режим подсказки: ИИ готовит черновик, отправляете вы",b_human:"Вы ведёте диалог. ИИ на паузе в этом чате",b_personal:"Личный контакт. ИИ никогда не отвечает в этом чате",b_paused:"ИИ на паузе для всех чатов",
+ hp_t:"Помощник Réza",hp_hi:"Здравствуйте! Я помогу разобраться с Réza: где что находится, как подключить Telegram, настроить цены и записи. Спросите что угодно.",hp_q:["Как подключить Telegram?","Как ИИ узнаёт мои цены и время?","Что значит «Ждёт вас»?","Как дать клиентам ссылку на запись?"],hp_ph:"Ваш вопрос…",hp_err:"Не получилось ответить. Попробуйте ещё раз через минуту.",mb_add:"Новая запись",mb_name:"Имя клиента",mb_phone:"Телефон (необязательно)",mb_svc:"Услуга",mb_staff:"Мастер",mb_date:"Дата",mb_time:"Время",mb_save:"Записать",mb_anyway:"Записать всё равно",mb_clash:"Это время уже занято",mb_ok:"Запись добавлена",blk_add:"Закрыть время",blk_hours:"Несколько часов",blk_days:"Весь день / отпуск",blk_from:"С",blk_to:"По",blk_note:"Причина (видите только вы)",blk_note_ph:"Например: отпуск, врач, обучение",blk_hint:"ИИ не будет предлагать это время клиентам.",blk_save:"Закрыть",blk_ok:"Время закрыто для записи",blk_bad:"Время «по» должно быть позже «с»",blk_list:"Закрытое время",blk_whole:"весь день",blk_open:"Открыть",blk_opened:"Время снова открыто",blk_closed:"Закрыто",blk_day_closed:"Этот день закрыт для записи.",cn_t:"Сейчас работает Telegram и ваша страница записи",cn_p:"Instagram и WhatsApp на проверке у Meta и откроются очень скоро: мы сразу сообщим.",cn_btn:"Подключить Telegram",b_wait:"Клиент ждёт вашего ответа: ИИ передал вам этот вопрос",b_ai:"ИИ отвечает этому клиенту автоматически",b_sug:"Режим подсказки: ИИ готовит черновик, отправляете вы",b_human:"Вы ведёте диалог. ИИ на паузе в этом чате",b_personal:"Личный контакт. ИИ никогда не отвечает в этом чате",b_paused:"ИИ на паузе для всех чатов",
  ai_tag:"ИИ · Réza",you:"Вы",delivered:"доставлено",
  note_handoff:"ИИ передал вопрос вам: он не уверен в ответе",note_personal:"Личное сообщение. ИИ не ответил, вы получили уведомление",note_takeover:"Вы перехватили диалог. ИИ на паузе",note_giveback:"ИИ снова отвечает в этом чате",note_offhours:"Сейчас рабочее время: по вашим настройкам отвечаете вы",note_paused:"ИИ на паузе, сообщение ждёт вас",
  i_client:"Клиент",i_channel:"Канал",i_phone:"Телефон",i_first:"Первый контакт",i_visits:"Визитов",i_spent:"Потрачено",i_sum:"Кратко от ИИ",i_log:"Что делает ИИ",i_time:"Перемотка времени",i_linked:"Связано",i_reset:"Начать тест заново",
@@ -1259,7 +1261,7 @@ ru:{
  cl_t:"Клиенты",cl_sub:"Все, кто писал вам через подключённые каналы.",cl_name:"Клиент",cl_ch:"Канал",cl_last:"Последний контакт",cl_visits:"Визиты",cl_spent:"Сумма",cl_status:"Статус",cl_open:"Открыть чат",cl_count:(n)=>`${n} ${n%10===1&&n%100!==11?"клиент":[2,3,4].includes(n%10)&&![12,13,14].includes(n%100)?"клиента":"клиентов"}`,cl_vip:"Постоянный",cl_new:"Новый",cl_contact:"Личный контакт",
  rq_t_b:"Записи",rq_t_r:"Заявки",rq_sub_b:"Календарь записей, которые сделал ИИ. Подтверждайте и отменяйте в один клик.",rq_sub_r:"Заявки, которые ИИ собрал из переписки: что случилось, где и насколько срочно.",
  stg_new:"Новые",stg_progress:"В работе",stg_done:"Готово",next:"Дальше",prev:"Назад",confirm:"Подтвердить",cancel:"Отменить",any_urg:"Вся срочность",
- urg:{high:"Срочно",normal:"Обычная",low:"Не срочно"},p_new:"Новая",p_ok:"Подтверждена",p_wait:"Ждёт ответа",p_ex:"Пример",from_chat:"из чата",day_empty:"В этот день записей нет",
+ urg:{high:"Срочно",normal:"Обычная",low:"Не срочно"},p_new:"Новая",p_ok:"Подтверждена",p_wait:"Ждёт ответа",p_ex:"Пример",from_chat:"из чата",mb_src:"добавлено вручную",day_empty:"В этот день записей нет",
  ai_t:"ИИ-сотрудник",ai_sub:"Как ИИ работает, что знает и когда молчит. Всё применяется сразу.",
  mode_t:"Режим работы",mode_auto:"Автоответ",mode_auto_p:"ИИ сам отвечает клиентам и записывает их.",mode_sug:"Подсказка",mode_sug_p:"ИИ готовит черновик, вы отправляете одной кнопкой.",
  guard_t:"Защита личных сообщений",g_contacts:"Молчать с контактами из телефонной книги",g_contacts_p:"Друзья и семья никогда не получат ответ от ИИ.",g_off:"Молчать на сообщения не о работе",g_off_p:"ИИ промолчит и пришлёт вам уведомление.",g_pause:"Пауза, когда я отвечаю сам",g_pause_p:"Если вы написали в чат, ИИ в нём больше не вмешивается.",g_hours:"Отвечать только вне рабочих часов",g_hours_p:"Днём отвечаете вы, вечером и ночью — ИИ.",
@@ -1327,7 +1329,7 @@ fr:{
  st_ai:"L'IA répond",st_waiting:"Vous attend",st_human:"Vous gérez",st_personal:"Perso · l'IA se tait",st_done:"Réglé par l'IA",
  takeover:"Prendre la main",give_back:"Rendre à l'IA",typing:"L'IA écrit",
  ph_client:"Écrivez comme un client…",ph_owner:"Votre réponse au client…",as_client:"Je suis le client",as_owner:"Je suis le patron",
- hp_t:"Aide Réza",hp_hi:"Bonjour ! Je vous aide à prendre Réza en main : où trouver quoi, connecter Telegram, régler vos prix et vos rendez-vous. Posez votre question.",hp_q:["Comment connecter Telegram ?","Comment l'IA connaît mes prix et horaires ?","Que veut dire « Vous attend » ?","Comment donner mon lien de réservation ?"],hp_ph:"Votre question…",hp_err:"Je n'ai pas pu répondre. Réessayez dans une minute.",cn_t:"Telegram et votre page de réservation fonctionnent déjà",cn_p:"Instagram et WhatsApp sont en cours de validation chez Meta et arrivent très bientôt : nous vous préviendrons.",cn_btn:"Connecter Telegram",b_wait:"La cliente attend votre réponse : l'IA vous a passé la main",b_ai:"L'IA répond automatiquement à ce client",b_sug:"Mode suggestion : l'IA prépare, vous envoyez",b_human:"Vous gérez la conversation. L'IA est en pause ici",b_personal:"Contact personnel. L'IA ne répond jamais ici",b_paused:"L'IA est en pause pour toutes les conversations",
+ hp_t:"Aide Réza",hp_hi:"Bonjour ! Je vous aide à prendre Réza en main : où trouver quoi, connecter Telegram, régler vos prix et vos rendez-vous. Posez votre question.",hp_q:["Comment connecter Telegram ?","Comment l'IA connaît mes prix et horaires ?","Que veut dire « Vous attend » ?","Comment donner mon lien de réservation ?"],hp_ph:"Votre question…",hp_err:"Je n'ai pas pu répondre. Réessayez dans une minute.",mb_add:"Nouveau RDV",mb_name:"Nom du client",mb_phone:"Téléphone (facultatif)",mb_svc:"Prestation",mb_staff:"Pro",mb_date:"Date",mb_time:"Heure",mb_save:"Enregistrer",mb_anyway:"Enregistrer quand même",mb_clash:"Ce créneau est déjà pris",mb_ok:"Rendez-vous ajouté",blk_add:"Bloquer un créneau",blk_hours:"Quelques heures",blk_days:"Journée / congés",blk_from:"De",blk_to:"À",blk_note:"Motif (visible par vous seul)",blk_note_ph:"Ex. : congés, médecin, formation",blk_hint:"L'IA ne proposera pas ce créneau aux clients.",blk_save:"Bloquer",blk_ok:"Créneau bloqué",blk_bad:"L'heure de fin doit être après le début",blk_list:"Créneaux bloqués",blk_whole:"toute la journée",blk_open:"Débloquer",blk_opened:"Créneau débloqué",blk_closed:"Bloqué",blk_day_closed:"Cette journée est fermée aux réservations.",cn_t:"Telegram et votre page de réservation fonctionnent déjà",cn_p:"Instagram et WhatsApp sont en cours de validation chez Meta et arrivent très bientôt : nous vous préviendrons.",cn_btn:"Connecter Telegram",b_wait:"La cliente attend votre réponse : l'IA vous a passé la main",b_ai:"L'IA répond automatiquement à ce client",b_sug:"Mode suggestion : l'IA prépare, vous envoyez",b_human:"Vous gérez la conversation. L'IA est en pause ici",b_personal:"Contact personnel. L'IA ne répond jamais ici",b_paused:"L'IA est en pause pour toutes les conversations",
  ai_tag:"IA · Réza",you:"Vous",delivered:"distribué",
  note_handoff:"L'IA vous a transmis la question : elle n'est pas sûre de la réponse",note_personal:"Message personnel. L'IA n'a pas répondu, vous avez été prévenu",note_takeover:"Vous avez pris la main. L'IA est en pause",note_giveback:"L'IA répond de nouveau ici",note_offhours:"Heures d'ouverture : d'après vos réglages, c'est vous qui répondez",note_paused:"L'IA est en pause, le message vous attend",
  i_client:"Client",i_channel:"Canal",i_phone:"Téléphone",i_first:"Premier contact",i_visits:"Visites",i_spent:"Dépensé",i_sum:"Résumé de l'IA",i_log:"Ce que fait l'IA",i_time:"Avance rapide",i_linked:"Lié",i_reset:"Recommencer le test",
@@ -1340,7 +1342,7 @@ fr:{
  cl_t:"Clients",cl_sub:"Toutes les personnes qui vous ont écrit sur vos canaux.",cl_name:"Client",cl_ch:"Canal",cl_last:"Dernier contact",cl_visits:"Visites",cl_spent:"Montant",cl_status:"Statut",cl_open:"Ouvrir le chat",cl_count:(n)=>`${n} client${n>1?"s":""}`,cl_vip:"Fidèle",cl_new:"Nouveau",cl_contact:"Contact perso",
  rq_t_b:"Rendez-vous",rq_t_r:"Demandes",rq_sub_b:"L'agenda des rendez-vous pris par l'IA. Confirmez ou annulez en un clic.",rq_sub_r:"Les demandes que l'IA a tirées des conversations : quoi, où, à quel point c'est urgent.",
  stg_new:"Nouvelles",stg_progress:"En cours",stg_done:"Terminées",next:"Suivant",prev:"Retour",confirm:"Confirmer",cancel:"Annuler",any_urg:"Toute urgence",
- urg:{high:"Urgent",normal:"Normal",low:"Pas urgent"},p_new:"Nouveau",p_ok:"Confirmé",p_wait:"En attente",p_ex:"Exemple",from_chat:"via le chat",day_empty:"Aucun rendez-vous ce jour-là",
+ urg:{high:"Urgent",normal:"Normal",low:"Pas urgent"},p_new:"Nouveau",p_ok:"Confirmé",p_wait:"En attente",p_ex:"Exemple",from_chat:"via le chat",mb_src:"ajouté manuellement",day_empty:"Aucun rendez-vous ce jour-là",
  ai_t:"Employé IA",ai_sub:"Comment l'IA travaille, ce qu'elle sait et quand elle se tait. Appliqué immédiatement.",
  mode_t:"Mode de travail",mode_auto:"Automatique",mode_auto_p:"L'IA répond et réserve seule.",mode_sug:"Suggestion",mode_sug_p:"L'IA prépare un brouillon, vous l'envoyez en un clic.",
  guard_t:"Protection des messages perso",g_contacts:"Se taire avec les contacts du répertoire",g_contacts_p:"Amis et famille ne reçoivent jamais de réponse de l'IA.",g_off:"Se taire si ce n'est pas du travail",g_off_p:"L'IA se tait et vous envoie une notification.",g_pause:"Pause quand je réponds moi-même",g_pause_p:"Si vous écrivez dans un chat, l'IA n'y intervient plus.",g_hours:"Répondre seulement hors horaires",g_hours_p:"La journée c'est vous, le soir et la nuit c'est l'IA.",
@@ -1408,7 +1410,7 @@ de:{
  st_ai:"KI antwortet",st_waiting:"Wartet auf Sie",st_human:"Sie führen",st_personal:"Privat · KI schweigt",st_done:"Von KI gelöst",
  takeover:"Übernehmen",give_back:"An KI zurückgeben",typing:"KI schreibt",
  ph_client:"Schreiben Sie als Kunde…",ph_owner:"Ihre Antwort an den Kunden…",as_client:"Ich bin Kunde",as_owner:"Ich bin Inhaber",
- hp_t:"Réza-Hilfe",hp_hi:"Hallo! Ich helfe Ihnen mit Réza: wo was ist, Telegram verbinden, Preise und Termine einrichten. Fragen Sie einfach.",hp_q:["Wie verbinde ich Telegram?","Woher kennt die KI meine Preise und Zeiten?","Was bedeutet „Wartet auf Sie“?","Wie teile ich meinen Buchungslink?"],hp_ph:"Ihre Frage…",hp_err:"Das hat nicht geklappt. Bitte in einer Minute erneut versuchen.",cn_t:"Telegram und Ihre Buchungsseite laufen bereits",cn_p:"Instagram und WhatsApp werden gerade von Meta geprüft und kommen sehr bald: wir sagen Ihnen Bescheid.",cn_btn:"Telegram verbinden",b_wait:"Die Kundin wartet auf Ihre Antwort: die KI hat an Sie übergeben",b_ai:"Die KI antwortet diesem Kunden automatisch",b_sug:"Vorschlagsmodus: die KI schreibt, Sie senden",b_human:"Sie führen das Gespräch. Die KI pausiert hier",b_personal:"Privater Kontakt. Die KI antwortet hier nie",b_paused:"Die KI pausiert für alle Chats",
+ hp_t:"Réza-Hilfe",hp_hi:"Hallo! Ich helfe Ihnen mit Réza: wo was ist, Telegram verbinden, Preise und Termine einrichten. Fragen Sie einfach.",hp_q:["Wie verbinde ich Telegram?","Woher kennt die KI meine Preise und Zeiten?","Was bedeutet „Wartet auf Sie“?","Wie teile ich meinen Buchungslink?"],hp_ph:"Ihre Frage…",hp_err:"Das hat nicht geklappt. Bitte in einer Minute erneut versuchen.",mb_add:"Neuer Termin",mb_name:"Name der Kundin",mb_phone:"Telefon (optional)",mb_svc:"Leistung",mb_staff:"Profi",mb_date:"Datum",mb_time:"Uhrzeit",mb_save:"Speichern",mb_anyway:"Trotzdem speichern",mb_clash:"Diese Zeit ist schon belegt",mb_ok:"Termin hinzugefügt",blk_add:"Zeit blockieren",blk_hours:"Ein paar Stunden",blk_days:"Ganzer Tag / Urlaub",blk_from:"Von",blk_to:"Bis",blk_note:"Grund (nur für Sie)",blk_note_ph:"Z. B. Urlaub, Arzt, Schulung",blk_hint:"Die KI bietet diese Zeit nicht an.",blk_save:"Blockieren",blk_ok:"Zeit blockiert",blk_bad:"Das Ende muss nach dem Beginn liegen",blk_list:"Blockierte Zeiten",blk_whole:"ganzer Tag",blk_open:"Freigeben",blk_opened:"Zeit wieder frei",blk_closed:"Blockiert",blk_day_closed:"Dieser Tag ist für Buchungen geschlossen.",cn_t:"Telegram und Ihre Buchungsseite laufen bereits",cn_p:"Instagram und WhatsApp werden gerade von Meta geprüft und kommen sehr bald: wir sagen Ihnen Bescheid.",cn_btn:"Telegram verbinden",b_wait:"Die Kundin wartet auf Ihre Antwort: die KI hat an Sie übergeben",b_ai:"Die KI antwortet diesem Kunden automatisch",b_sug:"Vorschlagsmodus: die KI schreibt, Sie senden",b_human:"Sie führen das Gespräch. Die KI pausiert hier",b_personal:"Privater Kontakt. Die KI antwortet hier nie",b_paused:"Die KI pausiert für alle Chats",
  ai_tag:"KI · Réza",you:"Sie",delivered:"zugestellt",
  note_handoff:"Die KI hat die Frage an Sie übergeben: sie ist sich nicht sicher",note_personal:"Private Nachricht. Die KI hat nicht geantwortet, Sie wurden benachrichtigt",note_takeover:"Sie haben übernommen. Die KI pausiert",note_giveback:"Die KI antwortet hier wieder",note_offhours:"Öffnungszeit: laut Ihren Einstellungen antworten Sie selbst",note_paused:"Die KI pausiert, die Nachricht wartet auf Sie",
  i_client:"Kunde",i_channel:"Kanal",i_phone:"Telefon",i_first:"Erster Kontakt",i_visits:"Besuche",i_spent:"Ausgegeben",i_sum:"Zusammenfassung der KI",i_log:"Was die KI macht",i_time:"Zeitsprung",i_linked:"Verknüpft",i_reset:"Test neu starten",
@@ -1421,7 +1423,7 @@ de:{
  cl_t:"Kunden",cl_sub:"Alle, die Ihnen über verbundene Kanäle geschrieben haben.",cl_name:"Kunde",cl_ch:"Kanal",cl_last:"Letzter Kontakt",cl_visits:"Besuche",cl_spent:"Umsatz",cl_status:"Status",cl_open:"Chat öffnen",cl_count:(n)=>`${n} ${n===1?"Kunde":"Kunden"}`,cl_vip:"Stammkunde",cl_new:"Neu",cl_contact:"Privatkontakt",
  rq_t_b:"Termine",rq_t_r:"Aufträge",rq_sub_b:"Der Kalender der Termine, die die KI vergeben hat. Bestätigen oder absagen mit einem Klick.",rq_sub_r:"Aufträge, die die KI aus den Gesprächen erstellt hat: was, wo und wie dringend.",
  stg_new:"Neu",stg_progress:"In Arbeit",stg_done:"Erledigt",next:"Weiter",prev:"Zurück",confirm:"Bestätigen",cancel:"Absagen",any_urg:"Jede Dringlichkeit",
- urg:{high:"Dringend",normal:"Normal",low:"Nicht dringend"},p_new:"Neu",p_ok:"Bestätigt",p_wait:"Wartet",p_ex:"Beispiel",from_chat:"aus dem Chat",day_empty:"An diesem Tag keine Termine",
+ urg:{high:"Dringend",normal:"Normal",low:"Nicht dringend"},p_new:"Neu",p_ok:"Bestätigt",p_wait:"Wartet",p_ex:"Beispiel",from_chat:"aus dem Chat",mb_src:"manuell hinzugefügt",day_empty:"An diesem Tag keine Termine",
  ai_t:"KI-Mitarbeiter",ai_sub:"Wie die KI arbeitet, was sie weiß und wann sie schweigt. Gilt sofort.",
  mode_t:"Arbeitsmodus",mode_auto:"Automatisch",mode_auto_p:"Die KI antwortet und bucht selbst.",mode_sug:"Vorschlag",mode_sug_p:"Die KI schreibt einen Entwurf, Sie senden mit einem Klick.",
  guard_t:"Schutz privater Nachrichten",g_contacts:"Bei Kontakten aus dem Telefonbuch schweigen",g_contacts_p:"Freunde und Familie bekommen nie eine KI-Antwort.",g_off:"Bei Nachrichten ohne Arbeitsbezug schweigen",g_off_p:"Die KI schweigt und benachrichtigt Sie.",g_pause:"Pause, wenn ich selbst antworte",g_pause_p:"Schreiben Sie in einen Chat, greift die KI dort nicht mehr ein.",g_hours:"Nur außerhalb der Öffnungszeiten antworten",g_hours_p:"Tagsüber Sie, abends und nachts die KI.",
@@ -1489,7 +1491,7 @@ en:{
  st_ai:"AI replies",st_waiting:"Waiting for you",st_human:"You're handling it",st_personal:"Personal · AI stays quiet",st_done:"Solved by AI",
  takeover:"Take over",give_back:"Hand back to AI",typing:"The AI is typing",
  ph_client:"Write like a client…",ph_owner:"Your reply to the client…",as_client:"I'm the client",as_owner:"I'm the owner",
- hp_t:"Réza help",hp_hi:"Hi! I can help you find your way around Réza: connecting Telegram, setting prices and bookings, and more. Ask anything.",hp_q:["How do I connect Telegram?","How does the AI know my prices and hours?","What does “Waiting for you” mean?","How do I share my booking link?"],hp_ph:"Your question…",hp_err:"I couldn't answer. Please try again in a minute.",cn_t:"Telegram and your booking page work today",cn_p:"Instagram and WhatsApp are under review at Meta and coming very soon: we will let you know.",cn_btn:"Connect Telegram",b_wait:"The client is waiting for your reply: the AI handed this one to you",b_ai:"The AI replies to this client automatically",b_sug:"Suggestion mode: the AI drafts, you send",b_human:"You're handling the conversation. The AI is paused here",b_personal:"Personal contact. The AI never replies here",b_paused:"The AI is paused for all conversations",
+ hp_t:"Réza help",hp_hi:"Hi! I can help you find your way around Réza: connecting Telegram, setting prices and bookings, and more. Ask anything.",hp_q:["How do I connect Telegram?","How does the AI know my prices and hours?","What does “Waiting for you” mean?","How do I share my booking link?"],hp_ph:"Your question…",hp_err:"I couldn't answer. Please try again in a minute.",mb_add:"New booking",mb_name:"Client name",mb_phone:"Phone (optional)",mb_svc:"Service",mb_staff:"Pro",mb_date:"Date",mb_time:"Time",mb_save:"Save",mb_anyway:"Save anyway",mb_clash:"This time is already taken",mb_ok:"Booking added",blk_add:"Block time",blk_hours:"A few hours",blk_days:"Whole day / holiday",blk_from:"From",blk_to:"To",blk_note:"Reason (only you see it)",blk_note_ph:"E.g. holiday, doctor, training",blk_hint:"The AI will not offer this time to clients.",blk_save:"Block",blk_ok:"Time blocked",blk_bad:"The end must be after the start",blk_list:"Blocked time",blk_whole:"whole day",blk_open:"Unblock",blk_opened:"Time open again",blk_closed:"Blocked",blk_day_closed:"This day is closed for bookings.",cn_t:"Telegram and your booking page work today",cn_p:"Instagram and WhatsApp are under review at Meta and coming very soon: we will let you know.",cn_btn:"Connect Telegram",b_wait:"The client is waiting for your reply: the AI handed this one to you",b_ai:"The AI replies to this client automatically",b_sug:"Suggestion mode: the AI drafts, you send",b_human:"You're handling the conversation. The AI is paused here",b_personal:"Personal contact. The AI never replies here",b_paused:"The AI is paused for all conversations",
  ai_tag:"AI · Réza",you:"You",delivered:"delivered",
  note_handoff:"The AI passed the question to you: it isn't sure of the answer",note_personal:"Personal message. The AI didn't reply, you've been notified",note_takeover:"You took over. The AI is paused",note_giveback:"The AI replies here again",note_offhours:"Opening hours: according to your settings, you reply yourself",note_paused:"The AI is paused, the message is waiting for you",
  i_client:"Client",i_channel:"Channel",i_phone:"Phone",i_first:"First contact",i_visits:"Visits",i_spent:"Spent",i_sum:"AI summary",i_log:"What the AI does",i_time:"Fast forward",i_linked:"Linked",i_reset:"Restart the test",
@@ -1502,7 +1504,7 @@ en:{
  cl_t:"Clients",cl_sub:"Everyone who has written to you on your channels.",cl_name:"Client",cl_ch:"Channel",cl_last:"Last contact",cl_visits:"Visits",cl_spent:"Amount",cl_status:"Status",cl_open:"Open chat",cl_count:(n)=>`${n} client${n>1?"s":""}`,cl_vip:"Regular",cl_new:"New",cl_contact:"Personal contact",
  rq_t_b:"Appointments",rq_t_r:"Requests",rq_sub_b:"The calendar of appointments booked by the AI. Confirm or cancel in one click.",rq_sub_r:"The requests the AI pulled from conversations: what, where, how urgent.",
  stg_new:"New",stg_progress:"In progress",stg_done:"Done",next:"Next",prev:"Back",confirm:"Confirm",cancel:"Cancel",any_urg:"Any urgency",
- urg:{high:"Urgent",normal:"Normal",low:"Not urgent"},p_new:"New",p_ok:"Confirmed",p_wait:"Pending",p_ex:"Example",from_chat:"via chat",day_empty:"No appointments that day",
+ urg:{high:"Urgent",normal:"Normal",low:"Not urgent"},p_new:"New",p_ok:"Confirmed",p_wait:"Pending",p_ex:"Example",from_chat:"via chat",mb_src:"added manually",day_empty:"No appointments that day",
  ai_t:"AI employee",ai_sub:"How the AI works, what it knows and when it stays quiet. Applied immediately.",
  mode_t:"Work mode",mode_auto:"Automatic",mode_auto_p:"The AI replies and books on its own.",mode_sug:"Suggestion",mode_sug_p:"The AI prepares a draft, you send it in one click.",
  guard_t:"Personal message protection",g_contacts:"Stay quiet with phone contacts",g_contacts_p:"Friends and family never get an AI reply.",g_off:"Stay quiet if it's not about work",g_off_p:"The AI stays quiet and sends you a notification.",g_pause:"Pause when I reply myself",g_pause_p:"If you write in a chat, the AI no longer steps in there.",g_hours:"Reply only outside opening hours",g_hours_p:"During the day it's you, evenings and nights it's the AI.",
@@ -1852,7 +1854,7 @@ function renderShell(){
   </div>
   ${ui.cmd ? cmdkHTML() : ""}
   ${ui.sheet ? sheetHTML() : ""}
-  ${ui.modal==="mail" ? mailHTML() : ""}`;
+  ${ui.modal==="mail" ? mailHTML() : ui.modal==="mb" ? mbHTML() : ui.modal==="blk" ? blkHTML() : ""}`;
   const page = {dashboard:pageDashboard, inbox:pageInbox, clients:pageClients, requests:pageRequests, ai:pageAI, team:pageTeam, admin:pageAdmin, invite:pageInvite, integrations:pageIntegrations, analytics:pageAnalytics, profile:pageProfile, settings:pageSettings}[route];
   $("#content").innerHTML = page();
   stagger();
@@ -1913,6 +1915,73 @@ document.addEventListener("keydown", e => {
   if(e.key === "Escape"){ if(ui.cmd || ui.notifOpen || ui.sheet || ui.info || ui.modal){ ui.cmd = false; ui.notifOpen = false; ui.sheet = false; ui.info = false; ui.modal = null; render(); } return; }
   if(ui.cmd && (e.key === "ArrowDown" || e.key === "ArrowUp")){ e.preventDefault(); const n = renderCmdList().length; cmdSel = (cmdSel + (e.key==="ArrowDown"?1:-1) + n) % Math.max(1,n); renderCmdList(); }
   if(ui.cmd && e.key === "Enter" && e.target.id === "cmdIn"){ e.preventDefault(); const items = renderCmdList(); const x = items[cmdSel]; ui.cmd = false; if(x) x.run(); else render(); }
+});
+
+/* ---------- manual bookings and closed time ---------- */
+const dayBlockedC = (d) => (S().blocks || []).some(x => !x.t1 && x.d1 <= d && d <= x.d2);
+const mm = (s) => { const [h,m] = String(s||"0:0").split(":").map(Number); return h*60 + m; };
+const durC = (name) => { const sv = (S().biz.services||[]).find(x => x.name === name); return +(sv && sv.duration) || 60; };
+function clashC(date, time, dur, staff){ // an existing booking or a closed slot overlapping [time, time+dur)
+  const a = mm(time), z = a + dur, st = S();
+  const b = st.items.find(i => i.kind==="booking" && i.status!=="cancelled" && !i.example && i.date===date && (!staff || !i.staff || i.staff===staff) && mm(i.time) < z && a < mm(i.time) + durC(i.service));
+  if(b) return `${b.time} · ${b.client} (${b.service})`;
+  const k = (st.blocks||[]).find(x => (x.t1 ? x.d1===date && mm(x.t1) < z && a < mm(x.t2) : x.d1 <= date && date <= x.d2));
+  return k ? t("blk_closed") + (k.t1 ? ` ${k.t1}–${k.t2}` : "") : "";
+}
+function blocksHTML(){
+  const today = iso(new Date()), list = (S().blocks||[]).filter(x => x.d2 >= today).sort((a,b) => (a.d1+(a.t1||"")).localeCompare(b.d1+(b.t1||"")));
+  if(!list.length) return "";
+  return `<section class="card card-pad"><div class="card-h"><h3>${ic("clock","sm")} ${t("blk_list")}</h3></div>${list.map(x => `<div class="row-set"><div><b>${esc(fmtShort(x.d1))}${x.d2!==x.d1 ? " → " + esc(fmtShort(x.d2)) : ""}${x.t1 ? ` · ${x.t1}–${x.t2}` : ` · ${t("blk_whole")}`}</b>${x.note ? `<small>${esc(x.note)}</small>` : ""}</div><button class="btn btn-sm btn-ghost" data-act="blkDel" data-id="${x.id}">${ic("x","sm")}${t("blk_open")}</button></div>`).join("")}</section>`;
+}
+function mbHTML(){
+  const st = S(), f = ui.mb || {}, team = (st.team && st.team.kind==="salon") ? (st.team.staff||[]).filter(x => x.name && x.active!==false) : [];
+  return `<div class="scrim" data-act="closeModal"></div><form class="modal mb-form" id="mbForm" role="dialog" aria-label="${esc(t("mb_add"))}">
+    <div class="mh"><b>${t("mb_add")}</b><button type="button" class="icon-btn" data-act="closeModal" aria-label="${esc(t("close"))}">${ic("x")}</button></div>
+    <div class="mb-body">
+      <label>${t("mb_name")}<input class="input" name="client" required maxlength="60" value="${esc(f.client||"")}"></label>
+      <label>${t("mb_phone")}<input class="input" name="phone" maxlength="30" inputmode="tel" value="${esc(f.phone||"")}"></label>
+      <label>${t("mb_svc")}<select class="input" name="service">${(st.biz.services||[]).map(x => `<option ${f.service===x.name?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
+      ${team.length ? `<label>${t("mb_staff")}<select class="input" name="staff">${team.map(x => `<option value="${esc(x.id)}" ${f.staff===x.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>` : ""}
+      <div class="mb-row"><label>${t("mb_date")}<input class="input" type="date" name="date" required value="${esc(f.date || ui.day || iso(new Date()))}"></label><label>${t("mb_time")}<input class="input" type="time" name="time" required step="300" value="${esc(f.time||"10:00")}"></label></div>
+      ${f.clash ? `<p class="err" style="margin:0">${esc(t("mb_clash"))}: ${esc(f.clash)}</p>` : ""}
+    </div>
+    <div class="mb-foot"><button type="button" class="btn" data-act="closeModal">${t("cv_no")}</button><button class="btn btn-primary" type="submit">${ic("check","sm")}${f.clash ? t("mb_anyway") : t("mb_save")}</button></div></form>`;
+}
+function blkHTML(){
+  const f = ui.blk || {kind:"hours"};
+  return `<div class="scrim" data-act="closeModal"></div><form class="modal mb-form" id="blkForm" role="dialog" aria-label="${esc(t("blk_add"))}">
+    <div class="mh"><b>${t("blk_add")}</b><button type="button" class="icon-btn" data-act="closeModal" aria-label="${esc(t("close"))}">${ic("x")}</button></div>
+    <div class="mb-body">
+      <div class="seg" role="group">${[["hours",t("blk_hours")],["days",t("blk_days")]].map(([k,l]) => `<button type="button" data-act="blkKind" data-k="${k}" aria-pressed="${f.kind===k}">${l}</button>`).join("")}</div>
+      ${f.kind==="days"
+        ? `<div class="mb-row"><label>${t("blk_from")}<input class="input" type="date" name="d1" required value="${esc(ui.day || iso(new Date()))}"></label><label>${t("blk_to")}<input class="input" type="date" name="d2" value="${esc(ui.day || iso(new Date()))}"></label></div>`
+        : `<label>${t("mb_date")}<input class="input" type="date" name="d1" required value="${esc(ui.day || iso(new Date()))}"></label><div class="mb-row"><label>${t("blk_from")}<input class="input" type="time" name="t1" required step="300" value="13:00"></label><label>${t("blk_to")}<input class="input" type="time" name="t2" required step="300" value="14:00"></label></div>`}
+      <label>${t("blk_note")}<input class="input" name="note" maxlength="80" placeholder="${esc(t("blk_note_ph"))}"></label>
+      <p class="muted" style="margin:0;font-size:13px">${t("blk_hint")}</p>
+    </div>
+    <div class="mb-foot"><button type="button" class="btn" data-act="closeModal">${t("cv_no")}</button><button class="btn btn-primary" type="submit">${ic("check","sm")}${t("blk_save")}</button></div></form>`;
+}
+queueMicrotask(() => Object.assign(ACT, { // ACT is declared further down
+  mbOpen(){ ui.mb = {date: ui.day}; ui.modal = "mb"; render(); },
+  blkOpen(){ ui.blk = {kind:"hours"}; ui.modal = "blk"; render(); },
+  blkKind(el){ ui.blk = {kind: el.dataset.k}; render(); },
+  blkDel(el){ const st = S(); st.blocks = (st.blocks||[]).filter(x => x.id !== el.dataset.id); save(); render(); toast(t("blk_opened"), "check"); },
+}));
+document.addEventListener("submit", e => {
+  const id = e.target.id; if(id !== "mbForm" && id !== "blkForm") return; e.preventDefault();
+  const fd = Object.fromEntries(new FormData(e.target).entries()), st = S();
+  if(id === "mbForm"){
+    const svc = (st.biz.services||[]).find(x => x.name === fd.service) || {}, staff = fd.staff ? (st.team.staff||[]).find(x => x.id === fd.staff) : null;
+    const clash = clashC(fd.date, fd.time, durC(fd.service), fd.staff);
+    if(clash && !(ui.mb && ui.mb.clash)){ ui.mb = {...fd, clash}; render(); return; }
+    st.items.push({id: uid(), kind:"booking", client: fd.client.trim().slice(0,60), ...(fd.phone ? {phone: fd.phone.trim().slice(0,30)} : {}), service: fd.service, price: svc.price || 0, date: fd.date, time: fd.time, ...(staff ? {staff: staff.id, staffName: staff.name} : {}), source: "manual", status: "confirmed", example: false, createdAt: Date.now()});
+    ui.day = fd.date; ui.modal = null; ui.mb = null; save(); render(); toast(t("mb_ok"), "check");
+  } else {
+    const days = ui.blk && ui.blk.kind === "days";
+    if(!days && !(fd.t2 > fd.t1)) return toast(t("blk_bad"), "info");
+    (st.blocks ||= []).push({id: uid(), d1: fd.d1, d2: days ? (fd.d2 && fd.d2 >= fd.d1 ? fd.d2 : fd.d1) : fd.d1, ...(days ? {} : {t1: fd.t1, t2: fd.t2}), note: (fd.note||"").trim().slice(0,80)});
+    ui.modal = null; ui.blk = null; save(); render(); toast(t("blk_ok"), "check");
+  }
 });
 
 /* daily summary e-mail preview (fully localised) */
@@ -2304,16 +2373,16 @@ function pageRequests(){
     const staffF = (st.team && st.team.kind==="salon") ? (st.team.staff||[]).filter(x => x.name) : [];
     const list = st.items.filter(i => i.date===ui.day && (!ui.staffF || i.staff===ui.staffF)).sort((a,b) => a.time.localeCompare(b.time));
     return `<div class="page">
-      ${pageHead(t("rq_t_b"), t("rq_sub_b"), `<button class="btn btn-primary btn-sm only-m" data-act="testAI">${ic("plus","sm")}${t("test_ai")}</button>`)}
-      <div class="cal-strip">${days.map(d => { const n = st.items.filter(i => i.date===d).length; const dd = parseIso(d); const closed = !st.biz.hours[dd.getDay()];
+      ${pageHead(t("rq_t_b"), t("rq_sub_b"), `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" data-act="mbOpen">${ic("plus","sm")}${t("mb_add")}</button><button class="btn btn-sm" data-act="blkOpen">${ic("clock","sm")}${t("blk_add")}</button></div>`)}
+      <div class="cal-strip">${days.map(d => { const n = st.items.filter(i => i.date===d).length; const dd = parseIso(d); const closed = !st.biz.hours[dd.getDay()] || dayBlockedC(d);
         return `<button class="cal-day" data-act="pickDay" data-d="${d}" aria-pressed="${ui.day===d}" style="${closed?"opacity:.5":""}"><small>${new Intl.DateTimeFormat(loc(),{weekday:"short"}).format(dd)}</small><b>${dd.getDate()}</b><i>${n?n+" ●":closed?"—":"·"}</i></button>`; }).join("")}</div>
       ${staffF.length ? `<div class="seg" style="flex-wrap:wrap;justify-self:start">${[["",t("bk_all")], ...staffF.map(x => [x.id, x.name])].map(([id,n]) => `<button data-act="staffF" data-s="${esc(id)}" aria-pressed="${(ui.staffF||"")===id}">${esc(n)}</button>`).join("")}</div>` : ""}
       <div class="card">
         <div class="card-pad" style="padding-bottom:0"><div class="card-h"><h3>${(s => s.charAt(0).toUpperCase() + s.slice(1))(fmtDay(ui.day))}</h3><span class="pill line">${list.length}</span></div></div>
-        ${list.length ? list.map(b => `<div class="slot ${b.status==="new"&&!b.example?"live":""}"><span class="tm">${b.time}</span><div>${`<strong>${esc(b.client)}</strong><span>${esc(b.service)}${b.staffName?` · <b>${esc(b.staffName)}</b>`:""} · ${money(b.price||0)} · ${esc(CH_NAME[b.source]||b.source)}${b.example?"":" · "+t("from_chat")}</span>`}</div>
+        ${list.length ? list.map(b => `<div class="slot ${b.status==="new"&&!b.example?"live":""}"><span class="tm">${b.time}</span><div>${`<strong>${esc(b.client)}</strong><span>${esc(b.service)}${b.staffName?` · <b>${esc(b.staffName)}</b>`:""} · ${money(b.price||0)} · ${b.source==="manual"?t("mb_src"):esc(CH_NAME[b.source]||b.source)+(b.example?"":" · "+t("from_chat"))}</span>`}</div>
           <div class="acts">${itemPill(b)}${b.deposit&&!b.depPaid&&!b.example?`<button class="btn btn-sm" data-act="depPaid" data-id="${b.id}">${ic("check","sm")}${t("dep_mark")}</button>`:""}${b.status!=="confirmed"?`<button class="btn btn-sm" data-act="confirmBk" data-id="${b.id}">${ic("check","sm")}${t("confirm")}</button>`:""}<button class="btn btn-sm btn-ghost" data-act="cancelBk" data-id="${b.id}">${ic("x","sm")}${t("cancel")}</button></div></div>`).join("")
-        : `<div class="card-pad"><p class="muted">${t("day_empty")}</p></div>`}
-      </div></div>`;
+        : `<div class="card-pad"><p class="muted">${dayBlockedC(ui.day) ? t("blk_day_closed") : t("day_empty")}</p></div>`}
+      </div>${blocksHTML()}</div>`;
   }
   const stages = [["new",t("stg_new"),""],["progress",t("stg_progress"),"p"],["done",t("stg_done"),"d"]];
   const items = st.items.filter(i => ui.urg==="all" || i.urgency===ui.urg);

@@ -4,6 +4,16 @@ import { CURRENCIES } from "./geo.js";
 // incoming messages and items created by clients (Telegram, public page).
 const validTz = (tz) => { try { return typeof tz === "string" && !!new Intl.DateTimeFormat("en", { timeZone: tz }); } catch { return false; } };
 const SETTINGS = ["biz", "channels", "mode", "paused", "tone", "guard", "notes", "ob"];
+const D = /^\d{4}-\d{2}-\d{2}$/, HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+// Time the owner closed by hand: whole days (vacation, day off) or a few hours of one day.
+export function cleanBlocks(list) {
+  return (Array.isArray(list) ? list : []).slice(-200).map((x) => {
+    const d1 = D.test(x?.d1) ? x.d1 : null; if (!d1) return null;
+    const d2 = D.test(x?.d2) && x.d2 >= d1 ? x.d2 : d1;
+    const part = HM.test(x?.t1) && HM.test(x?.t2) && x.t2 > x.t1;
+    return { id: str(x?.id, 24) || Math.random().toString(36).slice(2, 10), d1, d2: part ? d1 : d2, ...(part ? { t1: x.t1, t2: x.t2 } : {}), note: str(x?.note, 80) };
+  }).filter(Boolean);
+}
 const str = (v, n) => String(v ?? "").trim().slice(0, n);
 // The team of a salon: at most 15 masters, plain fields only.
 export function cleanTeam(team) {
@@ -33,6 +43,7 @@ export function mergeDoc(server, client, deletedItems = []) {
   out.biz.payLink = /^https:\/\/[^\s"'<>]{4,300}$/.test(String(out.biz.payLink || "")) ? out.biz.payLink : "";
   out.biz.depAmt = Math.max(0, Math.min(10000, Math.round(+out.biz.depAmt || 0)));
   if (client.team !== undefined) out.team = cleanTeam(client.team);
+  if (client.blocks !== undefined) out.blocks = cleanBlocks(client.blocks);
 
   const gone = new Set(deletedItems);
   const byId = new Map(out.items.filter((i) => !gone.has(i.id)).map((i) => [i.id, i]));

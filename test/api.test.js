@@ -939,3 +939,17 @@ test("a long service blocks the following hours, a short one does not", async ()
   const t2 = freeSlots(doc, 3).filter((x) => x.date === tomorrow).map((x) => x.time);
   assert.ok(!t2.includes("10:00") && t2.includes("11:00"), t2.join(","));
 });
+
+test("closed days and closed hours are never offered", async () => {
+  const { freeSlots } = await import("../src/logic.js");
+  const { cleanBlocks } = await import("../src/merge.js");
+  const hours = Object.fromEntries([0,1,2,3,4,5,6].map((d) => [d, ["09:00", "19:00"]]));
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const blocks = cleanBlocks([{ id: "a", d1: day(1), d2: day(1), t1: "13:00", t2: "15:00" }, { id: "b", d1: day(2), d2: day(3) }, { id: "x", d1: "bad" }]);
+  assert.equal(blocks.length, 2);
+  const doc = { biz: { tz: "UTC", hours, services: [{ name: "S", price: 20, duration: 60 }] }, team: { kind: "solo", staff: [] }, items: [], blocks };
+  const all = freeSlots(doc, 5);
+  const t1 = all.filter((x) => x.date === day(1)).map((x) => x.time);
+  assert.ok(!t1.includes("13:00") && !t1.includes("14:00") && t1.includes("12:00") && t1.includes("15:00"), t1.join(","));
+  assert.ok(!all.some((x) => x.date === day(2) || x.date === day(3)));
+});

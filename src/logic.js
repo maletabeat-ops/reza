@@ -35,8 +35,12 @@ const worksOn = (s, dow) => !(s.off || []).includes(dow);
 const DEF_DUR = 60;
 export const durOf = (doc, name) => { const s = (doc.biz.services || []).find((x) => x.name === name); return Math.max(15, Math.min(600, Math.round(+(s && s.duration) || DEF_DUR))); };
 const minDur = (doc) => (doc.biz.services || []).length ? Math.min(...doc.biz.services.map((x) => durOf(doc, x.name))) : DEF_DUR; // a generic free slot fits at least the shortest service
+// closed by the owner: a whole day (vacation, day off) or part of a day
+const dayBlocked = (doc, date) => (doc.blocks || []).some((x) => !x.t1 && x.d1 <= date && date <= x.d2);
+const timeBlocked = (doc, date, a, z) => (doc.blocks || []).some((x) => x.t1 && x.d1 === date && toMin(x.t1) < z && a < toMin(x.t2));
 const busy = (doc, date, time, staffId, dur = DEF_DUR) => {
   const a = toMin(time), z = a + dur;
+  if (timeBlocked(doc, date, a, z)) return true;
   return doc.items.some((b) => b.kind === "booking" && b.status !== "cancelled" && b.date === date && (!staffId || !b.staff || b.staff === staffId)
     && toMin(b.time) < z && a < toMin(b.time) + durOf(doc, b.service)); // the two visits overlap
 };
@@ -51,7 +55,7 @@ export function freeSlots(doc, days = 7, opts = {}) {
   const tz = doc.biz.tz || "Europe/Moscow", now = localNow(tz), res = [], team = activeStaff(doc);
   for (let i = 0; i < days; i++) {
     const date = addDaysIso(now.date, i), dow = dowOf(date), h = (doc.biz.hours || {})[dow];
-    if (!h) continue;
+    if (!h || dayBlocked(doc, date)) continue;
     const dur = opts.service ? durOf(doc, opts.service) : minDur(doc); // the whole visit must fit before closing and not overlap another one
     for (let m = toMin(h[0]); m + dur <= toMin(h[1]); m += 60) {
       const time = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
@@ -126,6 +130,12 @@ const WD = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "s
 export const depositOf = (doc) => (doc.guard?.deposit && doc.biz?.payLink && doc.biz?.depAmt > 0 ? { amt: doc.biz.depAmt, link: doc.biz.payLink, cur: doc.biz.cur || "€" } : null);
 
 // System prompt describing the business. The same rules as the in-browser demo.
+// upcoming closures for the AI: "closed 2026-12-24 → 2026-12-27 (vacation)"
+const closedNote = (doc, today) => {
+  const list = (doc.blocks || []).filter((x) => x.d2 >= today).sort((a, b) => a.d1.localeCompare(b.d1)).slice(0, 12)
+    .map((x) => `${x.d1}${x.d2 !== x.d1 ? ` → ${x.d2}` : ""}${x.t1 ? ` ${x.t1}–${x.t2}` : " (whole day)"}${x.note ? ` (${x.note})` : ""}`);
+  return list.length ? `\nCLOSED BY THE OWNER (never offer these times): ${list.join("; ")}` : "";
+};
 export function buildSystem(doc, { locale, channel = "Telegram", existing = null, needPhone = false }) {
   const b = doc.biz, isBooking = b.mode === "booking", now = localNow(b.tz || "Europe/Moscow");
   const tone = { warm: "warm and friendly", pro: "polite and businesslike", short: "very short and to the point" }[doc.tone || "warm"];
@@ -145,7 +155,7 @@ SERVICES / PRICES
 ${services}
 
 HOURS
-${hours}
+${hours}${closedNote(doc, now.date)}
 
 KNOWLEDGE AND RULES OF THE BUSINESS
 ${b.policy || "-"}
