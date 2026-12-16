@@ -8,7 +8,7 @@ const TZ = "Asia/Tbilisi";
 function studio() {
   const hours = Object.fromEntries([1, 2, 3, 4, 5, 6].map((d) => [d, ["10:00", "20:00"]]));
   return {
-    biz: { name: "Nino Beauty", owner: "Нино", kind: "мастер маникюра и педикюра", city: "Тбилиси", address: "ул. Палиашвили 12, Ваке", tz: TZ, cur: "₾",
+    biz: { name: "Nino Beauty", owner: "Нино", kind: "мастер маникюра и педикюра", city: "Тбилиси", address: "ул. Палиашвили 12, Ваке", tz: TZ, cur: "₾", mode: "booking", rebook: undefined,
       policy: "Отмена не позднее чем за 12 часов.", hours,
       services: [{ name: "Маникюр с покрытием", price: 60, duration: 90 }, { name: "Педикюр с покрытием", price: 80, duration: 90 }, { name: "Снятие покрытия", price: 15, duration: 20 }, { name: "Дизайн", price: 15, duration: 15, addon: true }] },
     team: { kind: "solo", staff: [] }, items: [], convos: [], alerts: [], activity: [], channels: { telegram: true }, mode: "auto", paused: false, tone: "warm", notes: {}, ob: {}, guard: { offtopic: true, pause: true },
