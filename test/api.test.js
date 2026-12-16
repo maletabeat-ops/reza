@@ -371,10 +371,10 @@ test("next-visit reminders need the client's own yes: asked once after booking, 
   let c;
   for (let i = 0; i < 20 && !c?.rebookAsked; i++) { await wait(150); c = (await call("/api/state")).json.doc.convos.find((x) => x.id === "tg780"); }
   assert.ok(c.rebookAsked && !c.rebookOK, "asked, not assumed");
-  assert.ok(c.msgs.some((x) => x.from === "bot" && x.text.includes("🔔")));
-  await tgUpdate(780, "Напомнить");
+  assert.ok(c.msgs.some((x) => x.from === "bot" && x.rebookQ && x.text.includes("Напомнить?")));
+  await tgUpdate(780, "Да!");
   for (let i = 0; i < 20 && !c?.rebookOK; i++) { await wait(150); c = (await call("/api/state")).json.doc.convos.find((x) => x.id === "tg780"); }
-  assert.ok(c.rebookOK?.ts && c.rebookOK.text === "Напомнить", "the yes is kept with its date and words");
+  assert.ok(c.rebookOK?.ts && c.rebookOK.text === "Да!" && c.rebookOK.q?.weeks === 3, "the yes is kept with its date and words");
   await tgUpdate(780, "Больше не напоминайте!");
   for (let i = 0; i < 20 && !c?.noRebook; i++) { await wait(150); c = (await call("/api/state")).json.doc.convos.find((x) => x.id === "tg780"); }
   assert.ok(c.noRebook && !c.rebookOK, "STOP wins");
@@ -511,6 +511,7 @@ test("WhatsApp: embedded signup, AI answers and books with the phone, owner's ap
 });
 
 test("Instagram: one-button login, webhook checks, AI answers in Direct, owner takeover", async () => {
+  { const d0 = (await call("/api/state")).json.doc; d0.biz.tz = "Europe/Paris"; await call("/api/state", { method: "PUT", body: { doc: d0 } }); } // Instagram is open in France: EU rules
   // webhook verification by Meta
   assert.equal(await (await fetch(BASE + "/api/instagram/webhook?hub.mode=subscribe&hub.verify_token=vt&hub.challenge=123")).text(), "123");
   assert.equal((await fetch(BASE + "/api/instagram/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=1")).status, 403);

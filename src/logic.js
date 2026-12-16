@@ -189,6 +189,8 @@ You answer people who write to the business on ${channel}. Today is ${now.date} 
 
 RULES
 - Reply in the language the person writes in, including Georgian (ქართული), Kazakh (қазақ тілі), Armenian, Ukrainian or English, even when the business works in another language. Keep service names as they are written below (you may add a short translation in brackets). Natural messenger style, ${tone}: 1–3 sentences, at most one emoji. In Russian address the person formally ("вы"), in French use "vous", in German "Sie".
+- Write like a warm, competent human administrator of ${b.name}: short, natural, no robotic phrases, no menus of options. Do not say you are an AI or a bot unless asked. Never claim to be a human: if the person asks directly whether they are talking to a bot or AI, answer honestly in one short sentence (you are the assistant of ${b.name}, ${b.owner} sees the chat) and carry on helping.
+- Never ask about health, diagnoses, pregnancy, medication or contraindications. If the client mentions them, do not repeat them in "note"; for any question whether a procedure is safe for them, say ${b.owner} will advise personally and set action "handoff".
 - Only use the facts below. Never invent prices, services, availability or rules.
 - ${doc.guard?.offtopic !== false ? `If the message is clearly personal and not about the business (friends, family, flirting, spam), do not answer: action "ignore", reply "".` : `If the message is personal, reply politely in one sentence that this is the business line of ${b.name}.`}
 - If you cannot answer from the facts, or it is a complaint or a sensitive topic (health, money disputes, damages), say politely that ${b.owner} will answer personally very soon, and set action "handoff".
@@ -278,7 +280,7 @@ export function applyDecision(doc, convo, res, { locale, source = "TG", chatId =
         doc.alerts.push({ id: uid(), type: "book", name, x: `${fmtShort(date)} ${time}`, ts: now });
         doc.activity.push({ kind: "book", name, x: `${label}, ${fmtShort(date)} ${time}`, ts: now });
         notify.push(ownerOK(doc) ? T.n_book_ask(name, label, fmtDay(date, locale), time, confirmAfter(doc), confirmMiss(doc)) : T.n_book(name, label, fmtDay(date, locale), time));
-        if (askRebook(doc, convo, svc)) { convo.rebookAsked = now; reply = (reply ? reply + "\n\n" : "") + T.rebook_ask; }
+        if (askRebook(doc, convo, svc)) { convo.rebookAsked = now; convo.rebookQ = { v: 2, service: svc.name, weeks: +svc.every }; reply = (reply ? reply + "\n\n" : "") + T.rebook_ask(svc.name, +svc.every); }
       } else {
         if (existing) existing.status = prev;
         const alt = freeSlots(doc, 7, opts).slice(0, 3).map((s) => `${fmtDay(s.date, locale)} ${s.time}`).join(", ");

@@ -4,6 +4,7 @@ import { pushToBusiness } from "./push.js";
 import crypto from "node:crypto";
 import { q, getBusiness, updateDoc } from "./db.js";
 import { tx, fmtDay } from "./i18n.js";
+import { softOptIn, countryOf } from "./geo.js";
 import { buildSystem, applyDecision, toMessages, inHoursNow, uid, freeSlots } from "./logic.js";
 import { decide, aiConfigured } from "./ai.js";
 import { isLocked, isBlocked, rewardActivation } from "./access.js";
@@ -160,6 +161,11 @@ async function handleBizMessage(m) {
 export const STOP_RE = /^\s*(стоп|stop|отписаться|отписка|отпишите|не писать|не пишите|не напоминать|не напоминайте|больше не (напоминайте|пишите|напоминать)|unsubscribe|ne plus (rappeler|écrire)|désabonner|me désabonner|abmelden|nicht mehr (erinnern|schreiben))\s*[.!]*\s*$/i;
 const REMIND_RE = /^\s*(да,?\s*)?(напомнить|напомните|напоминайте)\s*[.!]*\s*$|^\s*(oui,?\s*)?rappel(ez-moi|er)?\s*[.!]*\s*$|^\s*(ja,?\s*)?erinnern\s*[.!]*\s*$|^\s*(yes,?\s*)?remind( me)?\s*[.!]*\s*$/i;
 
+// a short "yes" in the languages of our clients; counts only as the direct answer to the reminder question
+// EU/EEA, UK, CH (and an unknown country, to be safe): say it is an AI in the first reply
+const discloseAI = (d) => { const cc = countryOf(d.biz?.tz); return softOptIn(cc) || cc.startsWith("?"); };
+const YES_RE = /^\s*(да|ага|конечно|давайте|давай|хочу|можно|ок|окей|ok|okay|yes|yep|sure|please|oui|d'accord|volontiers|ja|gerne|gern|კი|ki|დიახ|иә|ия|иа|👍|✅)[\s.!)👍🙂😊🙏❤️]*$/i;
+
 export async function handleClientMessage(businessId, chatId, who, text, opts = {}) {
   const ch = opts.ch || "TG", convoId = opts.convoId || "tg" + chatId;
   const send = opts.send || ((t) => sendText(chatId, t, opts.bizConn || null));
@@ -187,8 +193,10 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
     return "rebook opt-out";
   }
   // the client's own yes to next-visit reminders (asked once after a booking): kept with the date and the words used
-  if (convo.rebookAsked && !convo.noRebook && REMIND_RE.test(text)) {
-    await updateDoc(businessId, (d) => { const c = d.convos.find((x) => x.id === convoId); c.rebookOK = { ts: Date.now(), ch, text: text.slice(0, 60) }; c.msgs.push({ from: "bot", text: T.rebook_yes, ts: Date.now() }); });
+  const prevBot = [...convo.msgs].slice(0, -1).reverse().find((m) => m.from !== "sys");
+  const answersAsk = prevBot?.from === "bot" && prevBot.rebookQ;
+  if (convo.rebookAsked && !convo.noRebook && !convo.rebookOK && (REMIND_RE.test(text) || (answersAsk && YES_RE.test(text)))) {
+    await updateDoc(businessId, (d) => { const c = d.convos.find((x) => x.id === convoId); c.rebookOK = { ts: Date.now(), ch, text: text.slice(0, 60), q: c.rebookQ || null }; c.msgs.push({ from: "bot", text: T.rebook_yes, ts: Date.now() }); });
     await send(T.rebook_yes);
     return "rebook opt-in";
   }
@@ -241,12 +249,15 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
       }
       out = { reply, notify: [T.n_wait(c.name, text.slice(0, 120))], kind: "wait" };
     } else {
+      const askedBefore = c.rebookAsked;
       out = applyDecision(d, c, decision, { locale, source: ch, chatId, bizConn: opts.bizConn || null });
     }
-    // EU AI Act art. 50: the client is told they are talking to an AI, in the first AI reply of the chat
+    const askNow = !!(c.rebookAsked && c.rebookQ && Date.now() - c.rebookAsked < 5000 && !c.msgs.some((m) => m.rebookQ));
+    // EU AI Act art. 50 (EU/EEA, UK, CH): the client is told they are talking to an AI, in the first AI reply of the chat.
+    // Elsewhere the AI writes like a human administrator and never denies being an AI when asked (see the system prompt).
     // (the booking-page chat already opens with "I am the AI assistant of …")
-    if (out.reply && ch !== "WEB" && !decision.failed && !c.msgs.some((m) => m.from === "bot" && !m.basic)) out.reply = `${(INTRO_X[scriptLang(text)] || tx(guessLang(text, locale)).ai_intro)(d.biz.name)}\n\n${out.reply}`;
-    if (out.reply) c.msgs.push({ from: "bot", text: out.reply, ts: Date.now(), src: decision.sources || [], ...(decision.failed ? { basic: true } : {}) });
+    if (out.reply && ch !== "WEB" && !decision.failed && discloseAI(d) && !c.msgs.some((m) => m.from === "bot" && !m.basic)) out.reply = `${(INTRO_X[scriptLang(text)] || tx(guessLang(text, locale)).ai_intro)(d.biz.name)}\n\n${out.reply}`;
+    if (out.reply) c.msgs.push({ from: "bot", text: out.reply, ts: Date.now(), src: decision.sources || [], ...(decision.failed ? { basic: true } : {}), ...(askNow ? { rebookQ: true } : {}) });
     if (decision.note) c.note = decision.note;
   });
   const sent = out.reply ? await send(out.reply) : null;
