@@ -11,6 +11,12 @@ import { isLocked, isBlocked, rewardActivation } from "./access.js";
 const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, "");
 
 // The language a client writes in, for the fixed (non-AI) replies; falls back to the business language.
+// Georgian and Kazakh clients: the AI answers in their language; the "this is an AI assistant" line follows too
+export const scriptLang = (text) => (/[\u10A0-\u10FF]/.test(text) ? "ka" : /[әғқңөұүһ]/i.test(text) ? "kk" : "");
+const INTRO_X = {
+  ka: (biz) => `„${biz}“-ის ასისტენტი (ხელოვნური ინტელექტი). ოსტატი ხედავს მიმოწერას და საჭიროების შემთხვევაში ჩაერთვება.`,
+  kk: (biz) => `«${biz}» ассистенті (жасанды интеллект). Шебер хат алмасуды көріп отырады және қажет болса қосылады.`,
+};
 export function guessLang(text, fallback) {
   const t = ` ${String(text || "").toLowerCase()} `;
   if (/[іїєґ]/.test(t)) return fallback; // Ukrainian: no Ukrainian texts yet, keep the business language
@@ -239,7 +245,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
     }
     // EU AI Act art. 50: the client is told they are talking to an AI, in the first AI reply of the chat
     // (the booking-page chat already opens with "I am the AI assistant of …")
-    if (out.reply && ch !== "WEB" && !decision.failed && !c.msgs.some((m) => m.from === "bot" && !m.basic)) out.reply = `${tx(guessLang(text, locale)).ai_intro(d.biz.name)}\n\n${out.reply}`;
+    if (out.reply && ch !== "WEB" && !decision.failed && !c.msgs.some((m) => m.from === "bot" && !m.basic)) out.reply = `${(INTRO_X[scriptLang(text)] || tx(guessLang(text, locale)).ai_intro)(d.biz.name)}\n\n${out.reply}`;
     if (out.reply) c.msgs.push({ from: "bot", text: out.reply, ts: Date.now(), src: decision.sources || [], ...(decision.failed ? { basic: true } : {}) });
     if (decision.note) c.note = decision.note;
   });

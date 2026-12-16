@@ -11,6 +11,7 @@ import { initDb, q, getBusiness, updateDoc, fixRow, dataRegion } from "./db.js";
 import { sendMail, mailConfigured, mailInfo, emailLayout } from "./mail.js";
 import { sendLifecycle, trialMailsOnce, firstName, lifecycleMail } from "./lifecycle.js";
 import { coachOnce } from "./coach.js";
+import { runAiTest } from "./aitest.js";
 import { reportError, recentErrors } from "./alerts.js";
 import { migratePush, pushPublicKey, saveSub, dropSub, pushToBusiness } from "./push.js";
 import { hashPassword, checkPassword, makeSession, readSession, newId, makeResetToken, readResetToken } from "./auth.js";
@@ -790,6 +791,15 @@ app.post("/api/whatsapp/webhook", async (c) => {
 // ---------- prospecting e-mails (admin only) ----------
 const adminOnly = async (c, next) => (isAdmin(c.get("user")?.email) ? next() : bad(c, "forbidden", 403));
 const base = (c) => PUBLIC_URL || new URL(c.req.url).origin;
+// live check of the real AI on a made-up studio (admin only, one run at a time, results kept in memory)
+let AITEST = { running: false, result: null, partial: [] };
+app.post("/api/admin/aitest", auth, adminOnly, (c) => {
+  if (AITEST.running) return c.json({ running: true });
+  AITEST = { running: true, result: null, partial: [], started: Date.now() };
+  runAiTest((p) => { AITEST.partial = [...p]; }).then((r) => { AITEST.result = r; }).catch((e) => { AITEST.result = { error: e.message }; }).finally(() => { AITEST.running = false; });
+  return c.json({ running: true });
+});
+app.get("/api/admin/aitest", auth, adminOnly, (c) => c.json(AITEST));
 app.get("/api/admin/outreach", auth, adminOnly, async (c) => c.json(await outreachList()));
 app.put("/api/admin/outreach/cfg", auth, adminOnly, async (c) => c.json({ cfg: await setOutreachCfg(await c.req.json().catch(() => ({}))) }));
 app.post("/api/admin/outreach/import", auth, adminOnly, async (c) => { const b = await c.req.json().catch(() => ({})); return c.json(await importContacts(b.text, ["fr", "ru", "en"].includes(b.lang) ? b.lang : "fr")); });
