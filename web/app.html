@@ -425,6 +425,30 @@ button.is-soon{cursor:default}
 .log .k-book{color:var(--ok);font-weight:700}.log .k-warn{color:var(--warn);font-weight:700}.log .k-mute{color:var(--accent);font-weight:700}
 .info-close{display:none}
 
+/* desktop inbox: calmer, two-line rows, readable thread */
+.cv .sdot{display:none}
+.ib-filters,.qr{scrollbar-width:none}.ib-filters::-webkit-scrollbar,.qr::-webkit-scrollbar{display:none}
+.m.sys .bub{border:0;background:var(--surface-2);border-radius:999px;padding:6px 14px}
+@media (min-width:1281px){
+  .ib-filters{gap:5px}.ib-filters button{padding:0 9px}
+  .cv{padding:10px 10px;align-items:center}
+  .cv .l1{gap:7px}
+  .cv .sdot{display:block;width:8px;height:8px;border-radius:50%;flex:none;background:var(--accent)}
+  .cv .sdot.s-waiting,.cv .sdot.s-human{background:var(--warn)}
+  .cv .sdot.s-personal{background:var(--muted)}.cv .sdot.s-done{background:var(--ok)}
+  .cv .l2{margin-top:3px}
+  .cv .l3{display:none}
+  .cv .l3:has(.pin){display:flex;margin-top:4px}.cv .l3 .pill{display:none}
+  .cv .pin{font-family:inherit;font-size:11.5px;font-weight:600;letter-spacing:0;text-transform:none}
+  .th-head{padding:14px 20px}
+  .th-head .who span .pill{display:none}
+  .banner{padding:8px 20px;font-size:12.5px;font-weight:600}
+  .msgs{padding-top:24px;gap:6px}
+  .m{max-width:min(72%,560px)}
+  .m .bub{font-size:14.5px;line-height:1.5;padding:10px 14px}
+  .composer{padding-top:12px}
+}
+
 /* ---------- tables / lists ---------- */
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .toolbar .ib-search{min-width:220px;flex:1;max-width:360px;background:var(--surface);border-color:var(--line)}
@@ -2268,6 +2292,8 @@ let testHuman = false;
 function testStatus(){ if(testHuman) return "human"; if(lastIgnored) return "personal"; return "ai"; }
 let lastIgnored = false;
 function getConvo(id){ return id==="test" ? convoList().find(c => c.id==="test") || {id:"test", name:t("test_name"), ch:defCh(), status:testStatus(), human:testHuman, msgs, test:true} : S().convos.find(c => c.id===id); }
+// desktop list: a small coloured dot with the status as tooltip instead of a pill on its own line
+const statusDot = (c) => { const k = c.human ? "human" : c.status; return `<i class="sdot s-${esc(k||"")}" title="${esc(t({ai:"st_ai",waiting:"st_waiting",human:"st_human",personal:"st_personal",done:"st_done"}[k] || "st_ai"))}"></i>`; };
 const statusPill = (c) => {
   const s = c.human ? "human" : c.status;
   const m = {ai:["ai",t("st_ai")],waiting:["warn",t("st_waiting")],human:["ink",t("st_human")],personal:["",t("st_personal")],done:["ok",t("st_done")]}[s] || ["",""];
@@ -2295,7 +2321,7 @@ function convosHTML(list){
     const prev = last ? (last.from==="bot" ? "↳ " : last.from==="owner" ? t("you")+": " : "") + (last.key ? t(last.text) : last.text) : "";
     return `<button class="cv ${!c.read && c.status==="waiting" ? "unread":""}" data-act="openConvo" data-id="${c.id}" aria-current="${ui.convo===c.id}">
       ${c.test ? `<span class="avatar ink" style="background:var(--grad);color:#fff;border:1.5px solid var(--edge)">${ic("user","sm")}</span>` : avatar(c.name)}
-      <span style="min-width:0"><span class="l1"><b>${esc(c.name)}</b><span class="ch">${c.ch}</span><time>${c.test ? (msgs.length? t("now") : "") : ago(c.ts)}</time></span>
+      <span style="min-width:0"><span class="l1"><b>${esc(c.name)}</b><span class="ch">${c.ch}</span><time>${c.test ? (msgs.length? t("now") : "") : ago(c.ts)}</time>${statusDot(c)}</span>
       <span class="l2">${esc(prev)}</span>
       <span class="l3">${c.test?`<span class="pin">${t("test_pin")}</span>`:""}${statusPill(c)}</span></span></button>`;
   }).join("") + (ui.filter==="all" && !ui.q ? archiveLinkHTML() + blockedHTML() : "") + (ui.filter==="archive" ? `<button class="bl-link" data-act="ibFilter" data-f="all">${ic("left","sm")}${t("ar_back")}</button>` : "");
