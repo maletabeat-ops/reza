@@ -51,7 +51,7 @@ export async function runAiTest(onStep = () => {}) {
       for (const text of k.turns) {
         convo.msgs.push({ from: "client", text, ts: Date.now() });
         const existing = doc.items.find((i) => i.convo === convo.id && i.status !== "cancelled") || null;
-        const dec = await decide(buildSystem(doc, { locale: "ru", channel: "Telegram", existing }), toMessages(convo.msgs));
+        const dec = await decide(buildSystem(doc, { locale: "ru", channel: "Telegram", existing, clientName: convo.name }), toMessages(convo.msgs));
         const before = doc.items.length;
         const res = applyDecision(doc, convo, dec, { locale: "ru", source: "TG", chatId: 1 });
         if (doc.items.length > before) r.booked = doc.items[doc.items.length - 1];

@@ -221,7 +221,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
 
   // 3) ask the AI
   const existing = doc.items.find((i) => i.convo === convoId && i.status !== "cancelled") || null;
-  const system = buildSystem(doc, { locale, channel: { IG: "Instagram Direct", WA: "WhatsApp", WEB: "the chat on the business's Reza booking page", TG: "Telegram" }[ch] || "Telegram", existing, needPhone: ch === "WEB" });
+  const system = buildSystem(doc, { locale, channel: { IG: "Instagram Direct", WA: "WhatsApp", WEB: "the chat on the business's Reza booking page", TG: "Telegram" }[ch] || "Telegram", existing, needPhone: ch === "WEB", clientName: ch === "WEB" ? "" : convo.name });
   const decision = await decide(system, toMessages(convo.msgs));
 
   if (doc.mode === "suggest" && !decision.failed && decision.action !== "ignore") {

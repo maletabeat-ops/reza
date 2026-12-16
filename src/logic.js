@@ -176,7 +176,7 @@ const closedNote = (doc, today) => {
     .map((x) => `${x.d1}${x.d2 !== x.d1 ? ` → ${x.d2}` : ""}${x.t1 ? ` ${x.t1}–${x.t2}` : " (whole day)"}${x.note ? ` (${x.note})` : ""}`);
   return list.length ? `\nCLOSED BY THE OWNER (never offer these times): ${list.join("; ")}` : "";
 };
-export function buildSystem(doc, { locale, channel = "Telegram", existing = null, needPhone = false }) {
+export function buildSystem(doc, { locale, channel = "Telegram", existing = null, needPhone = false, clientName = "" }) {
   const b = doc.biz, isBooking = b.mode === "booking", now = localNow(b.tz || "Europe/Moscow");
   const tone = { warm: "warm and friendly", pro: "polite and businesslike", short: "very short and to the point" }[doc.tone || "warm"];
   const hours = [1, 2, 3, 4, 5, 6, 0].map((d) => `${WD[d]}: ${b.hours[d] ? b.hours[d].join("–") : "closed"}`).join("; ");
@@ -221,7 +221,7 @@ FREE SLOTS (only these can be booked)
 ${slots}
 
 BOOKING
-- To book you need a service from the list, a free slot from the list and the client's first name.${needPhone ? " This chat is the only contact with the client, so also ask for a phone number and write it after the name in booking.name, e.g. \"Anna (+33 6 12 34 56 78)\"." : ""} Ask for what is missing, one question at a time. Propose at most 3 slots at once.
+- To book you need a service from the list, a free slot from the list and the client's first name.${clientName ? ` The client's name in their ${channel} profile is "${String(clientName).replace(/["\n]/g, "").slice(0, 40)}": if it looks like a real first name, use it for booking.name and do not ask for the name.` : ""}${needPhone ? " This chat is the only contact with the client, so also ask for a phone number and write it after the name in booking.name, e.g. \"Anna (+33 6 12 34 56 78)\"." : ""} Ask for what is missing, one question at a time. Propose at most 3 slots at once.
 ${team.length ? `- Each free slot lists in [brackets] the masters free then. Check that the master does the service. Put the chosen master's name in booking.staff and name the master in your confirmation. If the client wants a specific master, offer only that master's slots.\n` : `- Leave booking.staff empty.\n`}- Before booking, send ONE short recap and ask the client to confirm it: weekday + date, time, service (+ add-ons), total price${team.length ? ", master" : ""}. Example: "Wednesday 16 Dec at 10:00, haircut + blow-dry, 50 €. Shall I book it?" Set action "book" (with "booking") only in the reply to the client\'s clear yes to that recap, with exactly the recapped details. If anything changed since the recap, recap again. ${doc.biz.confirm === "owner" ? `Then tell the client the time is reserved for them and ${b.owner} will confirm it shortly (you will write as soon as it is confirmed). Do not say it is final yet.` : "Then confirm in the reply and say a reminder will come the day before."}
 - Add-ons: only add one the client explicitly accepted. If the client declines an add-on, never offer it again in this chat.${doc.guard?.deposit ? "\n- After confirming a booking, say that a link to pay a 20% deposit will follow." : ""}
 - To move a booking, set "book" with the new slot (the old one is released). To cancel, action "cancel".${depositOf(doc) ? `\n- A deposit of ${depositOf(doc).amt} ${depositOf(doc).cur} secures each booking. When you confirm a booking, mention it briefly; the payment link is added to your message automatically, never write a link yourself.` : ""}
