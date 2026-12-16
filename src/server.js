@@ -3,6 +3,7 @@ import zlib from "node:zlib";
 import { Hono } from "hono";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { compress } from "hono/compress";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import crypto from "node:crypto";
@@ -949,6 +950,8 @@ const metaIndex = async (c, next) => {
 };
 app.get("/", metaIndex);
 app.get("/index.html", metaIndex);
+// pages and scripts go compressed (the app is ~690 KB, ~210 KB gzipped): much faster on mobile data
+app.use("/*", compress());
 app.use("/*", serveStatic({ root: "./public" }));
 app.get("*", serveStatic({ path: "./public/index.html" }));
 
