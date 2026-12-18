@@ -553,7 +553,7 @@ app.post("/api/public/masters/:slug/chat", async (c) => {
 });
 
 // ---------- public demo (no account, nothing stored) ----------
-app.get("/api/demo/salon", (c) => c.json(demoSalon(["fr", "ru", "de", "en"].includes(c.req.query("locale")) ? c.req.query("locale") : "fr")));
+app.get("/api/demo/salon", (c) => c.json(demoSalon(["fr", "ru", "de", "en"].includes(c.req.query("locale")) ? c.req.query("locale") : "fr", String(c.req.query("tz") || "").slice(0, 60))));
 app.post("/api/demo/chat", async (c) => {
   const ip = (c.req.header("x-forwarded-for") || "").split(",")[0].trim() || "local";
   if (tooMany("demo:" + ip, 40, 3600e3)) return bad(c, "rate_limited", 429);
@@ -561,7 +561,7 @@ app.post("/api/demo/chat", async (c) => {
   const text = String(b.text || "").trim().slice(0, 500);
   if (!text) return bad(c, "empty");
   const history = (Array.isArray(b.history) ? b.history : []).slice(-12).filter((m) => m && typeof m.text === "string");
-  try { return c.json(await demoReply(String(b.locale || "fr"), history, text)); }
+  try { return c.json(await demoReply(String(b.locale || "fr"), history, text, String(b.tz || "").slice(0, 60))); }
   catch (err) { console.error("[demo]", err); return bad(c, "server_error", 500); }
 });
 

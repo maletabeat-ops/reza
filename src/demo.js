@@ -3,6 +3,15 @@
 import { buildSystem, applyDecision, toMessages, freeSlots, TZ_DEFAULT } from "./logic.js";
 import { decide, aiConfigured } from "./ai.js";
 import { tx, fmtDay } from "./i18n.js";
+import { countryOf } from "./geo.js";
+
+// The visitor's region (browser time zone) sets the city, currency and prices, so a master in Tbilisi sees lari, not tenge.
+// Prices follow the 5 services of each salon, in the same order.
+const REGION = {
+  GE: { city: { ru: "Тбилиси", fr: "Tbilissi", de: "Tiflis", en: "Tbilisi" }, address: { ru: "Тбилиси, Ваке", fr: "Tbilissi, Vake", de: "Tiflis, Wake", en: "Tbilisi, Vake" }, cur: "₾", tz: "Asia/Tbilisi", prices: [60, 90, 70, 90, 60], k: 1.5, step: 5 },
+  KZ: { city: { ru: "Алматы", fr: "Almaty", de: "Almaty", en: "Almaty" }, address: { ru: "Алматы, мкр. Самал-2", fr: "Almaty, Samal-2", de: "Almaty, Samal-2", en: "Almaty, Samal-2" }, cur: "₸", tz: "Asia/Almaty", prices: [6000, 8500, 7000, 8000, 5500], k: 140, step: 500 },
+};
+const RU_EUR = { city: "Рига", address: "Рига, центр", cur: "€", tz: "Europe/Riga", prices: [35, 55, 45, 60, 40] };
 
 const HOURS = { 0: null, 1: null, 2: ["10:00", "19:00"], 3: ["10:00", "19:00"], 4: ["10:00", "19:00"], 5: ["10:00", "19:00"], 6: ["10:00", "17:00"] };
 const SALONS = {
@@ -20,16 +29,20 @@ const SALONS = {
     policy: "Free cancellation up to 24 h before. If you're more than 15 min late, the treatment may be shortened. Card or cash." },
 };
 
-function demoDoc(locale) {
+function demoDoc(locale, visitorTz = "") {
   const s = SALONS[locale] || SALONS.fr;
+  const reg = REGION[countryOf(String(visitorTz))];
+  let city = s.city, address = s.address, cur = s.cur, tz = TZ_DEFAULT[locale] || "Europe/Paris", prices = s.services.map((x) => x[1]);
+  if (reg) { city = reg.city[locale] || reg.city.en; address = reg.address[locale] || reg.address.en; cur = reg.cur; tz = reg.tz; prices = locale === "ru" ? reg.prices : prices.map((p) => Math.round((p * reg.k) / reg.step) * reg.step); }
+  else if (locale === "ru") { city = RU_EUR.city; address = RU_EUR.address; cur = RU_EUR.cur; tz = RU_EUR.tz; prices = RU_EUR.prices; }
   return {
-    biz: { name: s.name, owner: s.owner, kind: s.kind, city: s.city, address: s.address, policy: s.policy, cur: s.cur, tz: locale === "ru" ? "Asia/Almaty" : (TZ_DEFAULT[locale] || "Europe/Paris"), mode: "booking",
-      hours: HOURS, services: s.services.map(([name, price, duration]) => ({ name, price, duration })) },
+    biz: { name: s.name, owner: s.owner, kind: s.kind, city, address, policy: s.policy, cur, tz, mode: "booking",
+      hours: HOURS, services: s.services.map(([name, , duration], i) => ({ name, price: prices[i], duration })) },
     team: { kind: "solo", staff: [] }, mode: "auto", paused: false, tone: "warm", guard: { offtopic: true, pause: true },
     items: [], convos: [], alerts: [], activity: [], readAt: 0,
   };
 }
-export const demoSalon = (locale) => { const d = demoDoc(locale); return { name: d.biz.name, city: d.biz.city, cur: d.biz.cur, services: d.biz.services, hours: d.biz.hours }; };
+export const demoSalon = (locale, tz) => { const d = demoDoc(locale, tz); return { name: d.biz.name, city: d.biz.city, cur: d.biz.cur, services: d.biz.services, hours: d.biz.hours }; };
 
 // Without an AI key (or if the AI fails) the demo still answers from the price list and the free times.
 function fallback(doc, locale, text) {
@@ -39,9 +52,9 @@ function fallback(doc, locale, text) {
   return { reply: T.basic(doc.biz.name, prices, free, ""), action: "none", effect: null };
 }
 
-export async function demoReply(locale, history, text) {
+export async function demoReply(locale, history, text, tz = "") {
   locale = SALONS[locale] ? locale : "fr";
-  const doc = demoDoc(locale);
+  const doc = demoDoc(locale, tz);
   const msgs = [...history, { from: "client", text }].slice(-12).map((m) => ({ from: m.from === "client" ? "client" : "bot", text: String(m.text || "").slice(0, 500) }));
   // bookings made earlier in this demo conversation keep their slots taken
   const convo = { id: "demo", name: { ru: "Гость", de: "Gast", en: "Guest" }[locale] || "Visiteur", ch: "IG", status: "ai", human: false, msgs };

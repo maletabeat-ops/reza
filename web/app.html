@@ -4582,7 +4582,7 @@ function dmPaint(){ const b = $("#dmMsgs"); if(b){ b.innerHTML = dmMsgs(); b.scr
 function renderDemo(){
   document.documentElement.dataset.v = "beauty";
   if(DM.lang !== lang){ DM.lang = lang; DM.hist = []; DM.events = []; DM.salon = null; }
-  if(!DM.salon && SRV.on) api(`/api/demo/salon?locale=${lang}`).then(j => { DM.salon = j; if((location.hash||"").slice(1) === "demo") renderDemo(); }).catch(() => {});
+  if(!DM.salon && SRV.on) api(`/api/demo/salon?locale=${lang}&tz=${encodeURIComponent(dmTz())}`).then(j => { DM.salon = j; if((location.hash||"").slice(1) === "demo") renderDemo(); }).catch(() => {});
   const sal = DM.salon || {name:"…", city:""};
   $("#root").innerHTML = `<div class="site">
     <header class="s-nav"><div class="s-wrap"><a href="#site" class="logo" style="text-decoration:none">${logoSVG(30)}</a><span style="flex:1"></span>${langSwitch(false)}<button class="btn btn-primary btn-sm" data-act="startSignup">${t("s_try")}</button></div></header>
@@ -4604,12 +4604,13 @@ function renderDemo(){
     </div></div>`;
   dmPaint();
 }
+function dmTz(){ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; }catch(e){ return ""; } }
 async function dmSend(text){
   text = String(text || "").trim(); if(!text || DM.busy) return;
   const history = DM.hist.filter(m => m.from !== "note");
   DM.hist.push({from:"client", text}); DM.busy = true; DM.err = ""; dmPaint();
   try{
-    const j = await api("/api/demo/chat", {method:"POST", body:{locale: lang, history, text}});
+    const j = await api("/api/demo/chat", {method:"POST", body:{locale: lang, history, text, tz: dmTz()}});
     if(j.reply) DM.hist.push({from:"bot", text: j.reply});
     if(j.effect && j.effect.type === "ignored") DM.hist.push({from:"note", text: t("dm_ign_note")});
     if(j.effect) DM.events.push(j.effect);
