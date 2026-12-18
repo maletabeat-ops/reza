@@ -835,6 +835,7 @@ a.btn,a.btn:hover{text-decoration:none}
 .dm2-msgs .wc-hint{align-self:center;background:var(--surface);border-radius:999px;padding:6px 12px;font-size:12.5px;display:flex;gap:6px;align-items:center;margin:2px 0}
 .dm2-note{align-self:center;background:var(--ok-soft);color:var(--ok);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700}
 .dm2-try{padding:12px 14px 4px;display:grid;gap:8px;border-top:1px solid var(--line)}
+.dm2-try[hidden]{display:none}
 .dm2-try>span{font-size:12.5px;font-weight:700;color:var(--muted)}
 .dm2-chips{display:flex;flex-wrap:wrap;gap:6px}
 .dm2-chips button{padding:8px 12px;border-radius:14px;border:1px solid var(--line-2);background:var(--surface);font-size:13.5px;font-weight:600;text-align:left;cursor:pointer;transition:border-color .2s,color .2s}
@@ -4613,7 +4614,7 @@ function dmEvents(){
     return "";
   }).join("");
 }
-function dmPaint(){ const b = $("#dmMsgs"); if(b){ b.innerHTML = dmMsgs(); b.scrollTop = b.scrollHeight; } const e = $("#dmEvents"); if(e) e.innerHTML = dmEvents(); $$("#dmChips button,#dmForm button").forEach(x => x.disabled = DM.busy); }
+function dmPaint(){ const b = $("#dmMsgs"); if(b){ b.innerHTML = dmMsgs(); b.scrollTop = b.scrollHeight; } const e = $("#dmEvents"); if(e) e.innerHTML = dmEvents(); $$("#dmChips button,#dmForm button").forEach(x => x.disabled = DM.busy); const tr = $(".dm2-try"); if(tr) tr.hidden = DM.hist.some(m => m.from === "client"); }
 function renderDemo(){
   document.documentElement.dataset.v = "beauty";
   if(DM.lang !== lang){ DM.lang = lang; DM.hist = []; DM.events = []; DM.salon = null; }
@@ -4629,7 +4630,7 @@ function renderDemo(){
           <div class="dm2-top"><span class="dm-av">${esc((sal.name||"R").slice(0,1))}</span><div style="min-width:0"><b>${esc(sal.name)}</b><small><span class="orb" style="width:7px;height:7px"></span>${esc(sal.city ? sal.city + " · " : "")}${t("dm_online")}</small></div>
             <button class="btn btn-sm" data-act="dmReset" aria-label="${esc(t("dm_reset"))}" title="${esc(t("dm_reset"))}">${ic("refresh","sm")}</button></div>
           <div class="dm2-msgs" id="dmMsgs" aria-live="polite"></div>
-          <div class="dm2-try"><span>${t("dm_try")}</span><div id="dmChips" class="dm2-chips">${t("dm_chips").map((c,i) => `<button data-act="dmChip" data-i="${i}">${esc(c)}</button>`).join("")}</div></div>
+          <div class="dm2-try"><span>${t("dm_try")}</span><div id="dmChips" class="dm2-chips">${t("dm_chips").slice(0,3).map((c,i) => `<button data-act="dmChip" data-i="${i}">${esc(c)}</button>`).join("")}</div></div>
           <form id="dmForm" class="dm2-form" autocomplete="off"><input class="input" id="dmIn" maxlength="500" placeholder="${esc(t("dm_ph"))}" aria-label="${esc(t("dm_ph"))}"><button class="btn btn-primary" type="submit" aria-label="${esc(t("wc_send"))}">${ic("send","sm")}</button></form>
         </section>
         <aside style="display:grid;gap:14px;align-content:start">
