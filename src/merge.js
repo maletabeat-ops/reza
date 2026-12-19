@@ -41,6 +41,9 @@ export function mergeDoc(server, client, deletedItems = []) {
   if (out.biz.photo !== undefined && !(typeof out.biz.photo === "string" && out.biz.photo.length < 400_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(out.biz.photo))) delete out.biz.photo;
   // deposit: the owner's own payment link (https only) and a fixed amount
   out.biz.payLink = /^https:\/\/[^\s"'<>]{4,300}$/.test(String(out.biz.payLink || "")) ? out.biz.payLink : "";
+  // "I already have online booking": Réza answers questions and sends the owner's own booking link
+  out.biz.extLink = /^https:\/\/[^\s"'<>]{4,300}$/.test(String(out.biz.extLink || "")) ? out.biz.extLink : "";
+  if (out.biz.bookVia !== "link") delete out.biz.bookVia;
   out.biz.depAmt = Math.max(0, Math.min(10000, Math.round(+out.biz.depAmt || 0)));
   if (client.team !== undefined) out.team = cleanTeam(client.team);
   if (client.blocks !== undefined) out.blocks = cleanBlocks(client.blocks);

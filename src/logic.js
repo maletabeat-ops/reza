@@ -167,6 +167,7 @@ const LANG = { ru: "Russian", fr: "French", de: "German", en: "English" };
 const WD = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 // Deposit (prepayment): on when the owner switched it on and gave a payment link and an amount.
+export const extLinkOf = (doc) => (doc.biz?.mode === "booking" && doc.biz?.bookVia === "link" && /^https:\/\/[^\s"'<>]{4,300}$/.test(String(doc.biz?.extLink || "")) ? doc.biz.extLink : "");
 export const depositOf = (doc) => (doc.guard?.deposit && doc.biz?.payLink && doc.biz?.depAmt > 0 ? { amt: doc.biz.depAmt, link: doc.biz.payLink, cur: doc.biz.cur || "€" } : null);
 
 // System prompt describing the business. The same rules as the in-browser demo.
@@ -212,7 +213,15 @@ TEAM (the client can choose a master or take whoever is free)
 ${team.map((s) => `- ${s.name}${s.role ? ` (${s.role})` : ""}: ${s.services?.length ? s.services.join(", ") : "all services"}${s.off?.length ? `; days off: ${s.off.map((d) => WD[d]).join(", ")}` : ""}`).join("\n")}
 `;
   }
-  if (isBooking) {
+  const ext = extLinkOf(doc);
+  if (ext) {
+    p += `
+ONLINE BOOKING
+- ${b.name} takes bookings only through its own online booking page: ${ext}
+- You do not see the schedule and cannot book, move or cancel appointments. Never promise or invent free times.
+- When the person wants to book, asks about free times, or wants to move or cancel, give this link in full in your reply (once per conversation is enough, again only if asked) and offer to help with any question. For anything the page cannot solve, ${b.owner} will answer personally: action "handoff".
+- Set action "none" (or "handoff"/"ignore" as above), "booking" null, "request" null.`;
+  } else if (isBooking) {
     const byDay = {};
     freeSlots(doc, 7).forEach((s) => (byDay[s.date] ||= []).push(team.length ? `${s.time} [${s.staff.map(nameOf).join(", ")}]` : s.time));
     const slots = Object.entries(byDay).map(([d, ts]) => `- ${d} (${WD[dowOf(d)]}): ${ts.join(", ")}`).join("\n") || "- none this week";
@@ -257,6 +266,7 @@ export function applyDecision(doc, convo, res, { locale, source = "TG", chatId =
   const now = Date.now();
   const existing = doc.items.find((i) => i.convo === convo.id && i.status !== "cancelled");
   if (res.action === "ignore") return { reply: "", notify, ignored: true };
+  if (extLinkOf(doc) && (res.action === "book" || res.action === "cancel")) res = { ...res, action: "none", booking: null };
   if (res.action === "book" && res.booking) {
     const bk = res.booking, wanted = String(bk.service || "").toLowerCase();
     const wantStaff = findStaff(doc, bk.staff);

@@ -1032,6 +1032,21 @@ test("closed days and closed hours are never offered", async () => {
   assert.ok(!all.some((x) => x.date === day(2) || x.date === day(3)));
 });
 
+test("own online booking link: Réza sends the link and never books", async () => {
+  const { applyDecision, buildSystem } = await import("../src/logic.js");
+  const hours = Object.fromEntries([0,1,2,3,4,5,6].map((d) => [d, ["09:00", "19:00"]]));
+  const doc = { biz: { tz: "UTC", hours, mode: "booking", bookVia: "link", extLink: "https://dikidi.net/123", name: "B", owner: "O", services: [{ name: "Mani", price: 30, duration: 60 }] },
+    team: { kind: "solo", staff: [] }, items: [], alerts: [], activity: [] };
+  const sys = buildSystem(doc, { locale: "en" });
+  assert.match(sys, /https:\/\/dikidi\.net\/123/);
+  assert.doesNotMatch(sys, /FREE SLOTS/);
+  const day = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  applyDecision(doc, { id: "c1", name: "Ann" }, { action: "book", reply: "ok", booking: { name: "Ann", service: "Mani", date: day, time: "10:00", staff: "" } }, { locale: "en" });
+  assert.equal(doc.items.length, 0);
+  doc.biz.extLink = "javascript:alert(1)";
+  assert.match(buildSystem(doc, { locale: "en" }), /FREE SLOTS/);
+});
+
 test("add-ons lengthen the visit and the buffer keeps a pause after it", async () => {
   const { freeSlots, applyDecision, buildSystem } = await import("../src/logic.js");
   const hours = Object.fromEntries([0,1,2,3,4,5,6].map((d) => [d, ["09:00", "19:00"]]));
