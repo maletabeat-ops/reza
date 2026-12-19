@@ -959,6 +959,26 @@ const metaIndex = async (c, next) => {
   return c.html(indexHtml.replace("</head>", `<meta name="facebook-domain-verification" content="${code}"></head>`));
 };
 app.get("/", metaIndex);
+// language links for messengers and Instagram (/ru#demo …): the link preview (og tags) and the app open in that language
+const OG = {
+  ru: ["Réza — ИИ-администратор для мастеров красоты", "Клиентки пишут — Réza сразу отвечает: цены, свободное время, запись. Даже ночью и когда вы с клиенткой. 3 недели бесплатно, без карты."],
+  fr: ["Réza — assistante IA de réservation pour les pros de la beauté", "Vos clientes écrivent, Réza répond et prend les rendez-vous, même pendant vos prestations. 3 semaines gratuites, sans carte."],
+  de: ["Réza — KI-Rezeption für Beauty-Profis", "Kundinnen schreiben, Réza antwortet sofort: Preise, freie Termine, Buchung. Auch nachts und während Sie arbeiten. 3 Wochen gratis, ohne Karte."],
+  en: ["Réza — AI receptionist for beauty pros", "Clients write, Réza answers right away: prices, free slots, booking. Even at night and while you work. 3 weeks free, no card."],
+};
+const escAttr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+app.get("/:lng{ru|fr|de|en}", async (c, next) => {
+  try { indexHtml ??= (await import("node:fs")).readFileSync("./public/index.html", "utf8"); } catch { return next(); }
+  const l = c.req.param("lng"), [title, desc] = OG[l].map(escAttr), code = String(process.env.META_DOMAIN_VERIFICATION || "").replace(/[^a-z0-9]/gi, "");
+  const html = indexHtml.replace(/<html lang="[a-z]+">/, `<html lang="${l}">`)
+    .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*/, `$1${desc}`)
+    .replace(/(<meta property="og:title" content=")[^"]*/, `$1${title}`)
+    .replace(/(<meta property="og:description" content=")[^"]*/, `$1${desc}`)
+    .replace(/(<meta property="og:url" content=")[^"]*/, `$1${SITE()}/${l}`)
+    .replace("</head>", `<meta property="og:locale" content="${{ ru: "ru_RU", fr: "fr_FR", de: "de_DE", en: "en_US" }[l]}">${code ? `<meta name="facebook-domain-verification" content="${code}">` : ""}</head>`);
+  return c.html(html);
+});
 app.get("/index.html", metaIndex);
 // pages and scripts go compressed (the app is ~690 KB, ~210 KB gzipped): much faster on mobile data
 app.use("/*", compress());

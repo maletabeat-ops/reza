@@ -1840,6 +1840,8 @@ function load(){
       : /^Europe\/(Berlin|Vienna|Zurich|Vaduz)$/.test(tz) ? "de" : /^(Europe\/(Paris|Brussels|Luxembourg|Monaco)|Indian\/Reunion|America\/(Martinique|Guadeloupe|Cayenne)|Pacific\/(Noumea|Tahiti))$/.test(tz) ? "fr" : "en";
   }catch(e){}
   try{ const raw = localStorage.getItem(LS); if(raw){ const s = JSON.parse(raw); if(s && s.data){ store = Object.assign(store, s); lang = LANGS.includes(s.lang) ? s.lang : lang; vk = ACTIVE_V.includes(s.vk) ? s.vk : "beauty"; } } }catch(e){}
+  // a language link (monreza.fr/ru#demo) wins over the browser and the saved choice
+  try{ const pl = (location.pathname.match(/^\/(ru|fr|de|en)\/?$/) || [])[1]; if(pl) lang = pl; }catch(e){}
   const today = iso(new Date());
   Object.values(store.data).forEach(st => { st.items = (st.items||[]).filter(i => i.kind !== "booking" || i.date >= today); });
 }

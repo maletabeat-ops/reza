@@ -13,7 +13,7 @@ const html = `<!doctype html>
 <meta property="og:site_name" content="Réza">
 <meta property="og:url" content="https://www.monreza.fr/">
 <meta property="og:title" content="Réza — assistante IA de réservation pour les pros de la beauté">
-<meta property="og:description" content="Vos clientes écrivent, Réza répond et prend les rendez-vous, même pendant vos prestations. 1 mois gratuit.">
+<meta property="og:description" content="Vos clientes écrivent, Réza répond et prend les rendez-vous, même pendant vos prestations. 3 semaines gratuites, sans carte.">
 <meta property="og:image" content="https://www.monreza.fr/icon-512.png">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" content="#151015">
