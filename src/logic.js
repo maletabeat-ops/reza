@@ -336,7 +336,7 @@ export function toMessages(msgs) {
     else out.push({ role, content: text });
   }
   const recent = out.slice(-20);
-  while (recent.length && recent[0].role !== "user") recent.shift();
+  if (recent.length && recent[0].role !== "user") recent.unshift({ role: "user", content: "(The business wrote first; the conversation continues below.)" });
   while (recent.length && recent[recent.length - 1].role !== "user") recent.pop();
   return recent;
 }

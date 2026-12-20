@@ -1,6 +1,7 @@
 // Server-side texts: Telegram messages to clients and owners, in the business language.
 export const TX = {
   ru: {
+    n_nudge: (n) => `⏰ ${n} не отвечает 3 дня. Напишите одно напоминание сами в Instagram, например: «Здравствуйте! Удалось посмотреть Réza? 😊 Могу помочь настроить за пару минут, прямо в переписке.»`,
     dep: (a, c, l) => `💳 Чтобы закрепить время, внесите предоплату ${a} ${c}: ${l}\nЗапись подтверждается после оплаты.`,
     hello: (biz) => `Здравствуйте! 👋 Это ИИ-администратор «${biz}». Напишите, что вас интересует: цены, свободное время, запись.`,
     no_biz: (url) => `Здравствуйте! Это Reza. Чтобы написать мастеру, откройте его страницу в каталоге: ${url}`,
@@ -41,6 +42,7 @@ export const TX = {
     biz_off: "Reza отключена от вашего Telegram. Подключить снова можно в любой момент.",
   },
   fr: {
+    n_nudge: (n) => `⏰ ${n} ne répond plus depuis 3 jours. Envoyez vous-même une relance sur Instagram, par exemple : « Bonjour ! Vous avez pu regarder Réza ? 😊 Je peux vous aider à la configurer en quelques minutes, ici même. »`,
     dep: (a, c, l) => `💳 Pour réserver le créneau, merci de régler un acompte de ${a} ${c} : ${l}\nLe rendez-vous est confirmé après le paiement.`,
     hello: (biz) => `Bonjour ! 👋 Ici l'assistante IA de « ${biz} ». Écrivez-moi : prix, disponibilités, réservation.`,
     no_biz: (url) => `Bonjour ! Ici Reza. Pour écrire à un pro, ouvrez sa page dans le catalogue : ${url}`,
@@ -81,6 +83,7 @@ export const TX = {
     biz_off: "Reza est déconnectée de votre Telegram. Vous pouvez la reconnecter à tout moment.",
   },
   de: {
+    n_nudge: (n) => `⏰ ${n} antwortet seit 3 Tagen nicht. Schreiben Sie selbst eine Erinnerung auf Instagram, z. B.: „Hallo! Konnten Sie sich Réza ansehen? 😊 Ich helfe gern in ein paar Minuten beim Einrichten, direkt hier im Chat.“`,
     dep: (a, c, l) => `💳 Um den Termin zu sichern, leisten Sie bitte eine Anzahlung von ${a} ${c}: ${l}\nDer Termin gilt nach der Zahlung als bestätigt.`,
     hello: (biz) => `Hallo! 👋 Hier ist die KI-Assistenz von „${biz}“. Schreiben Sie mir: Preise, freie Termine, Buchung.`,
     no_biz: (url) => `Hallo! Hier ist Reza. Um einem Profi zu schreiben, öffnen Sie seine Seite im Katalog: ${url}`,
@@ -121,6 +124,7 @@ export const TX = {
     biz_off: "Reza ist von Ihrem Telegram getrennt. Sie können sie jederzeit wieder verbinden.",
   },
   en: {
+    n_nudge: (n) => `⏰ ${n} has not answered for 3 days. Send one follow-up yourself on Instagram, e.g.: "Hi! Did you get a chance to look at Réza? 😊 I can help you set it up in a few minutes, right here in the chat."`,
     dep: (a, c, l) => `💳 To secure your time, please pay a deposit of ${a} ${c}: ${l}\nThe booking is confirmed once paid.`,
     hello: (biz) => `Hello! 👋 This is the AI assistant of “${biz}”. Write to me: prices, availability, booking.`,
     no_biz: (url) => `Hello! This is Réza. To write to a pro, open their page in the catalogue: ${url}`,

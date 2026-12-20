@@ -171,6 +171,8 @@ async function handleEvent(ours, entryId, igsid, text, ownerWrote) {
       let c = d.convos.find((x) => x.id === convoId);
       if (!c) { c = { id: convoId, name: `Instagram ·${igsid.slice(-4)}`, ch: "IG", status: "ai", human: false, read: true, ts: Date.now(), igsid, msgs: [] }; d.convos.push(c); }
       c.msgs.push({ from: "owner", text, ts: Date.now() });
+      // outreach: the owner writes first (e.g. Réza's own sales account) — the AI takes over when the person replies
+      if (d.guard?.ownerFirst && !c.msgs.some((m) => m.from === "client")) { c.outreach ||= Date.now(); delete c.nudgeAsked; c.ts = Date.now(); return; }
       if (d.guard?.pause !== false && !c.human) { c.human = true; c.msgs.push({ from: "sys", text: "note_takeover", key: true, ts: Date.now() }); }
       c.ts = Date.now();
     });

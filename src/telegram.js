@@ -176,6 +176,7 @@ export async function handleClientMessage(businessId, chatId, who, text, opts = 
     let c = doc.convos.find((x) => x.id === convoId);
     if (!c) { c = { id: convoId, name: who, ch, status: "ai", human: false, read: true, ts: Date.now(), chatId, msgs: [] }; doc.convos.push(c); }
     c.msgs.push({ from: "client", text, ts: Date.now() });
+    delete c.nudgeAsked; // outreach: a reply resets the "no answer for 3 days" reminder
     c.lastClientTs = Date.now(); // Telegram Business: Réza may write in the master's name only within 24 h of this
     delete c.archived; // a new message brings the chat back from the archive
     if (ch === "TG") c.bizConn = opts.bizConn || null;

@@ -888,6 +888,17 @@ async function remindersOnce() {
         }
       }
       // evening summary for the owner: tomorrow's visits, once a day between 20:00 and 23:00, only when there are some
+      // outreach (the owner wrote first): 3 days without an answer → remind the owner once to follow up by hand
+      // (Instagram does not allow automatic messages more than 24 h after the person's last message)
+      if (d.guard?.ownerFirst && now.min >= 10 * 60 && now.min < 20 * 60) {
+        for (const c of d.convos) {
+          if (!c.outreach || c.nudgeAsked || c.human || c.archived) continue;
+          const last = [...c.msgs].reverse().find((m) => m.from !== "sys");
+          if (!last || last.from === "client" || Date.now() - (last.ts || 0) < 3 * 864e5) continue;
+          c.nudgeAsked = Date.now();
+          owner.push(tx(r.locale).n_nudge(c.name || "Instagram"));
+        }
+      }
       if (d.biz.digest !== false && now.min >= 20 * 60 && now.min < 23 * 60 && d.digestFor !== tomorrow) {
         d.digestFor = tomorrow;
         const list = d.items.filter((i) => i.kind === "booking" && !i.example && i.status !== "cancelled" && i.date === tomorrow).sort((a, b) => a.time.localeCompare(b.time));

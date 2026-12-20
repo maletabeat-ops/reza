@@ -580,6 +580,20 @@ test("Instagram: one-button login, webhook checks, AI answers in Direct, owner t
   assert.equal((await call("/api/convos/ig4242/reply", { method: "POST", body: { text: "See you!" } })).status, 200);
   assert.equal(igSent.at(-1).message.text, "See you!");
 
+  // outreach: with "I write first" the owner's first message does not pause the AI; Réza answers the reply
+  st = await call("/api/state");
+  const od = st.json.doc; od.guard = { ...od.guard, ownerFirst: true };
+  await call("/api/state", { method: "PUT", body: { doc: od, deleted: [] } });
+  await igHook([{ sender: { id: "1784" }, recipient: { id: "7777" }, timestamp: Date.now(), message: { mid: "m_first", text: "Hello! Can I show you Réza?", is_echo: true } }]);
+  await wait(300);
+  const sentBefore = igSent.length;
+  await igHook([{ sender: { id: "7777" }, recipient: { id: "1784" }, timestamp: Date.now(), message: { mid: "m_yes", text: "Yes, show me" } }]);
+  for (let i = 0; i < 20 && igSent.length === sentBefore; i++) await wait(150);
+  assert.equal(igSent.length, sentBefore + 1, "AI answers after the owner wrote first");
+  c = (await call("/api/state")).json.doc.convos.find((x) => x.id === "ig7777");
+  assert.equal(c.human, false); assert.ok(c.outreach);
+  assert.equal(c.msgs[0].from, "owner");
+
   // disconnect
   await call("/api/instagram/disconnect", { method: "POST", body: {} });
   st = await call("/api/state");
