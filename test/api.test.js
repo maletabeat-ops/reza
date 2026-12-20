@@ -793,11 +793,17 @@ test("owner statistics: only for the admin, anonymous visit counters", async () 
   assert.ok(st.json.viewsByRef.some(([k]) => k === "instagram.com"));
   assert.ok(st.json.viewsByPath.some(([k]) => k === "other"), "unknown paths are not stored as given");
   assert.ok(st.json.businesses.some((b) => b.country === "RU" || b.country === "FR" || b.country === "?Eur"));
+  // one click: the admin's business becomes Réza's sales assistant
+  assert.equal((await call("/api/admin/sales-profile", { method: "POST", body: {} })).status, 200);
+  const sp = (await call("/api/state")).json.doc;
+  assert.equal(sp.biz.name, "Réza"); assert.equal(sp.biz.bookVia, "link"); assert.equal(sp.guard.ownerFirst, true);
+  assert.ok(sp.biz.services.some((x) => x.price === 9)); assert.match(sp.biz.policy, /monreza\.fr\/ru#demo/);
   cookie = "";
   await call("/api/auth/login", { method: "POST", body: { email: "anna@test.dev", password: "secret1" } });
   // anna's account is deleted earlier in this file; a fresh non-admin account must get 403
   await call("/api/auth/signup", { method: "POST", body: { name: "Ann", email: "plain@test.dev", password: "secret1", sphere: "beauty", locale: "fr", doc } });
   assert.equal((await call("/api/admin/stats")).status, 403);
+  assert.equal((await call("/api/admin/sales-profile", { method: "POST", body: {} })).status, 403);
   cookie = keep;
 });
 

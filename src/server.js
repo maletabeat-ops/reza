@@ -637,6 +637,42 @@ app.get("/api/admin/stats", auth, async (c) => {
   if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
   return c.json({ ...(await adminStats()), errors: recentErrors.slice(0, 10), health: { ai: aiConfigured(), mail: mailConfigured(), ig: igConfigured(), igOpen: process.env.INSTAGRAM_OPEN === "1", region: dataRegion() } });
 });
+// the admin's own business becomes Réza's sales assistant (its Instagram answers future users about Réza)
+const SALES_POLICY = `Мы — Réza, сервис для мастеров красоты (маникюр, брови, ресницы, парикмахеры, салоны). Нам пишут МАСТЕРА, не их клиентки. Обычно это ответ на сообщение Виктора в Instagram — оно есть в начале переписки.
+
+Что делает Réza: ИИ-администратор сам отвечает клиенткам мастера в Telegram и по ссылке в шапке Instagram — цены, свободное время, запись. Даже ночью и когда мастер работает. Личные переписки не трогает. Отвечает на русском, грузинском, английском и других языках.
+
+Честно: ответы прямо в Instagram Direct и WhatsApp появятся после проверки Meta. Если у мастера уже есть онлайн-запись (Dikidi, Bumpix и т.п.) — Réza работает вместе с ней: отвечает на вопросы и даёт ссылку мастера, ничего переносить не нужно. Есть режим, где мастер сам подтверждает каждую запись.
+
+Старт: регистрация на monreza.fr за 2 минуты (услуги и цены), потом подключить Telegram. 3 недели бесплатно, без карты, отключить можно в любой момент. Тарифы в месяц: Мастер 9 € (≈27 ₾), Студия 2–5 мастеров 24 € (≈72 ₾), Салон 6–15 мастеров 49 € (≈147 ₾). Пригласи коллегу: ей 4 недели бесплатно, тебе +3 недели.
+
+Демо, где можно написать как клиентка: https://www.monreza.fr/ru#demo (по-английски https://www.monreza.fr/en#demo).
+
+Как отвечать:
+- «Да», «давайте», «интересно», «покажите»: поблагодарить, дать ссылку на демо, коротко 3 шага старта (регистрация на monreza.fr за 2 минуты → подключить Telegram → ассистентка отвечает клиенткам), 3 недели бесплатно без карты и тарифы списком. Тепло, с эмодзи (здесь можно несколько).
+- «Посмотрю позже»: «Конечно, без спешки 😊 Если будут вопросы — пишите».
+- Отказ: вежливо поблагодарить одной-двумя фразами, больше ничего не предлагать.
+- Вопросы по настройке: помочь здесь в переписке, по шагам.
+- Созвонов не предлагаем, всё только в переписке. Оплата, сложные вопросы, жалобы — передать Виктору.
+- Никогда не давить и не писать длинно. Не называть себя мастером маникюра или салоном.`;
+app.post("/api/admin/sales-profile", auth, async (c) => {
+  if (!isAdmin(c.get("user").email)) return bad(c, "forbidden", 403);
+  await updateDoc(c.get("biz").id, (d) => {
+    Object.assign(d.biz, { name: "Réza", kind: "ИИ-администратор для мастеров красоты (онлайн-сервис)", owner: "Виктор", city: "Франция, работаем онлайн", address: "онлайн, monreza.fr", cur: "€",
+      policy: SALES_POLICY, bookVia: "link", extLink: "https://www.monreza.fr/ru#demo",
+      services: [{ name: "Тариф Мастер (1 мастер)", price: 9, duration: 0 }, { name: "Тариф Студия (2–5 мастеров)", price: 24, duration: 0 }, { name: "Тариф Салон (6–15 мастеров)", price: 49, duration: 0 }] });
+    delete d.biz.rebook;
+    d.guard = { ...(d.guard || {}), ownerFirst: true, offtopic: true };
+    d.mode = "auto"; d.paused = false;
+    // chats the owner opened before this: the AI was paused by the owner's first message — let it answer again
+    for (const cv of d.convos || []) {
+      if (cv.ch !== "IG" || !cv.human) continue;
+      const first = cv.msgs.find((m) => m.from !== "sys");
+      if (first?.from === "owner" && !cv.msgs.some((m) => m.from === "client" && m.ts < (cv.msgs.find((x) => x.text === "note_takeover")?.ts || 0))) { cv.human = false; cv.outreach ||= first.ts || Date.now(); }
+    }
+  });
+  return c.json({ ok: true });
+});
 // anonymous visit counters (no cookies, no IP stored)
 app.post("/api/track", async (c) => {
   const ip = (c.req.header("x-forwarded-for") || "").split(",")[0].trim() || "local";
