@@ -1970,7 +1970,7 @@ function renderShell(){
       </header>
       <main class="content" id="content"></main>
     </div>
-    <nav class="tabbar" aria-label="Tabs">${tabs.map(([r,i,l,c]) => `<button data-act="${r==="more"?"sheet":"go"}" data-r="${r}" aria-current="${route===r || (r==="more" && ["clients","analytics","integrations","profile","settings"].includes(route))?"page":"false"}">${ic(i)}<span>${esc(l)}</span>${c?`<span class="dot-count">${c}</span>`:""}</button>`).join("")}</nav>
+    <nav class="tabbar" aria-label="Tabs">${tabs.map(([r,i,l,c]) => `<button data-act="${r==="more"?"sheet":"go"}" data-r="${r}" aria-current="${route===r || (r==="more" && ["clients","analytics","integrations","profile","settings","admin"].includes(route))?"page":"false"}">${ic(i)}<span>${esc(l)}</span>${c?`<span class="dot-count">${c}</span>`:""}</button>`).join("")}</nav>
   </div>
   ${ui.cmd ? cmdkHTML() : ""}
   ${ui.sheet ? sheetHTML() : ""}
@@ -2129,7 +2129,7 @@ function mailHTML(){
 }
 /* mobile "more" sheet */
 function sheetHTML(){
-  const items = [["clients","users",t("n_clients")],["analytics","chart",t("n_analytics")],["integrations","plug",t("n_int")],["profile","user",t("n_profile")],["settings","gear",t("n_settings")],["site","ext",t("n_site")]];
+  const items = [["clients","users",t("n_clients")],["analytics","chart",t("n_analytics")],["integrations","plug",t("n_int")],["profile","user",t("n_profile")],["settings","gear",t("n_settings")], ...((SRV && SRV.on && store.user && store.user.admin) ? [["admin","chart",AT("nav")]] : []), ["site","ext",t("n_site")]];
   return `<div class="scrim" data-act="closeSheet"></div><div class="sheet" role="dialog"><div class="grab"></div>
     <div class="sheet-grid"><button data-act="goSvc">${ic("ticket")}${esc(t("svc_t"))}</button>${items.map(([r,i,l]) => `<button data-act="go" data-r="${r}">${ic(i)}${esc(l)}</button>`).join("")}</div>
     </div>`;
